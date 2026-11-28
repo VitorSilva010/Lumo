@@ -7,6 +7,33 @@
   let account = null;
   let polling = false;
   let pollTimer = 0;
+  let lastAuthWarnAt = 0;
+  const origFetch = window.fetch.bind(window);
+  let resolveTokenReady;
+  const tokenReady = new Promise((r) => { resolveTokenReady = r; });
+
+  /* LUMO_AUTH_FETCH_INTERCEPTOR */
+  window.fetch = async function lumoAuthFetch(input, init = {}) {
+    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    if (urlStr.startsWith(API)) {
+      await tokenReady;
+      const headers = new Headers(init.headers || (typeof input !== 'string' && input?.headers) || {});
+      if (!headers.has('X-Lumo-Client')) headers.set('X-Lumo-Client', 'lumo-desktop-v1');
+      if (sessionToken && !headers.has('Authorization') && !urlStr.includes('/auth/google/start') && !urlStr.includes('/auth/poll')) {
+        headers.set('Authorization', `Bearer ${sessionToken}`);
+      }
+      const res = await origFetch(input, { ...init, headers });
+      if (res.status === 401 && !urlStr.includes('/auth/')) {
+        const now = Date.now();
+        if (now - lastAuthWarnAt > 35000) {
+          lastAuthWarnAt = now;
+          notify('Entre na sua Conta Lumo (Configurações) para acessar este recurso.', 3800);
+        }
+      }
+      return res;
+    }
+    return origFetch(input, init);
+  };
 
   const esc = (s) => String(s || '')
     .replace(/&/g, '&amp;')
@@ -72,7 +99,7 @@
       return false;
     }
     try {
-      const res = await fetch(`${API}/auth/me`, {
+      const res = await origFetch(`${API}/auth/me`, {
         headers: getAuthHeaders(),
         signal: AbortSignal.timeout(9000)
       });
@@ -105,7 +132,7 @@
     const displayName = (localStorage.getItem('lumo_username') || (typeof userName !== 'undefined' ? userName : '') || '').trim();
 
     try {
-      const res = await fetch(`${API}/auth/google/start`, {
+      const res = await origFetch(`${API}/auth/google/start`, {
         method: 'POST',
         headers: CLIENT_HDR,
         body: JSON.stringify({ legacy_uid: legacyUid, display_name: displayName }),
@@ -140,7 +167,7 @@
           return;
         }
         try {
-          const pr = await fetch(`${API}/auth/poll?state=${encodeURIComponent(state)}`, {
+          const pr = await origFetch(`${API}/auth/poll?state=${encodeURIComponent(state)}`, {
             headers: { 'X-Lumo-Client': 'lumo-desktop-v1' },
             signal: AbortSignal.timeout(7000)
           });
@@ -173,7 +200,7 @@
     polling = false;
     if (sessionToken) {
       try {
-        await fetch(`${API}/auth/logout`, {
+        await origFetch(`${API}/auth/logout`, {
           method: 'POST',
           headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ all_devices: Boolean(allDevices) }),
@@ -194,7 +221,7 @@
     }
     if (!sessionToken) return;
     try {
-      const res = await fetch(`${API}/auth/delete-account`, {
+      const res = await origFetch(`${API}/auth/delete-account`, {
         method: 'POST',
         headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ confirm: 'EXCLUIR' }),
@@ -287,7 +314,11 @@
   }
 
   renderAccountCard();
-  setTimeout(validateCurrentSession, 400);
+  readVaultToken().then((tok) => {
+    sessionToken = tok;
+    resolveTokenReady(tok);
+    validateCurrentSession();
+  });
 
   window.LumoAccount = {
     isLoggedIn: () => Boolean(sessionToken && account),

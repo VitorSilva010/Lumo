@@ -557,8 +557,9 @@
           const svg = window.LumoMedia?.renderStickerSvg ? window.LumoMedia.renderStickerSvg(stkId, m.sender_color) : '';
           html.push(`<div class="pf-media-wrap ${isMeM ? 'me' : 'them'} ${pendCls}"><div class="pf-sticker-card">${svg}</div><div class="pf-media-time">${fmtTime(m.created_at)}</div></div>`);
         } else {
-          const imgUrl = rawBodyStr.replace(/^::img:/, '').trim();
-          html.push(`<div class="pf-media-wrap ${isMeM ? 'me' : 'them'} ${pendCls}"><div class="pf-img-bubble" onclick="window.LumoMedia?.openLightbox('${esc(imgUrl)}')"><img src="${esc(imgUrl)}" alt="Imagem" loading="lazy" /></div><div class="pf-media-time">${fmtTime(m.created_at)}</div></div>`);
+          const rawImg = rawBodyStr.replace(/^::img:/, '').trim();
+          const imgUrl = rawImg.startsWith('https://lumo-ai.sivavieiravitor.workers.dev/chat/img/') ? rawImg : '';
+          if (imgUrl) html.push(`<div class="pf-media-wrap ${isMeM ? 'me' : 'them'} ${pendCls}"><div class="pf-img-bubble" onclick="window.LumoMedia?.openLightbox('${esc(imgUrl)}')"><img src="${esc(imgUrl)}" alt="Imagem" loading="lazy" /></div><div class="pf-media-time">${fmtTime(m.created_at)}</div></div>`);
         }
         continue;
       }

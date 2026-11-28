@@ -18,6 +18,25 @@
   }
 
   const API = boot.api || 'https://lumo-ai.sivavieiravitor.workers.dev';
+  let wpSessionToken = '';
+  const wpTokenReady = invoke
+    ? invoke('get_session_token').then((t) => { wpSessionToken = typeof t === 'string' ? t.trim() : ''; }).catch(() => {})
+    : Promise.resolve();
+  const _origWpFetch = window.fetch.bind(window);
+  /* WP_AUTH_FETCH_INTERCEPTOR */
+  window.fetch = async function wpAuthFetch(input, init = {}) {
+    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    if (urlStr.startsWith(API)) {
+      await wpTokenReady;
+      const headers = new Headers(init.headers || (typeof input !== 'string' && input?.headers) || {});
+      if (!headers.has('X-Lumo-Client')) headers.set('X-Lumo-Client', 'lumo-desktop-v1');
+      if (wpSessionToken && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${wpSessionToken}`);
+      }
+      return _origWpFetch(input, { ...init, headers });
+    }
+    return _origWpFetch(input, init);
+  };
   const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
@@ -610,8 +629,9 @@
         const sid = bodyStr.replace(/^::stk:/, '').trim();
         content = `<div class="wp-stk-msg">${renderSticker(sid, m.sender_color)}</div>`;
       } else if (m.kind === 'image' || bodyStr.startsWith('::img:')) {
-        const url = bodyStr.replace(/^::img:/, '').trim();
-        content = `<div class="wp-img-msg" data-wp-zoom="${esc(url)}"><img src="${esc(url)}" alt="Imagem" loading="lazy" /></div>`;
+        const rawImg = bodyStr.replace(/^::img:/, '').trim();
+        const url = rawImg.startsWith('https://lumo-ai.sivavieiravitor.workers.dev/chat/img/') ? rawImg : '';
+        content = url ? `<div class="wp-img-msg" data-wp-zoom="${esc(url)}"><img src="${esc(url)}" alt="Imagem" loading="lazy" /></div>` : '<div class="wp-msg-bubble">[Imagem bloqueada]</div>';
       } else {
         content = `<div class="wp-msg-bubble">${esc(bodyStr)}</div>`;
       }
