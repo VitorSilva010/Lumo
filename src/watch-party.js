@@ -162,7 +162,7 @@
     try {
       await fetch(`${API}/party/signal`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({ code: roomCode, from_uid: myUid, to_uid: toUid, kind, payload: JSON.stringify(payload) })
       });
     } catch (_) {}
@@ -494,7 +494,7 @@
     try {
       await fetch(`${API}/party/state`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({ code: roomCode, mode, yt_id: ytId || '', yt_playing: Boolean(ytPlaying), yt_time: Number(ytTime) || 0 })
       });
     } catch (_) {}
@@ -514,7 +514,7 @@
     try {
       const res = await fetch(`${API}/party/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({ code: roomCode, uid: myUid, name: myName, color: myColor, kind, body })
       });
       if (res.ok) pollSync();
@@ -557,7 +557,7 @@
       const dataUrl = await compressImage(file);
       const res = await fetch(`${API}/chat/upload`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({ dataUrl }),
         signal: AbortSignal.timeout(15000)
       });
@@ -712,7 +712,7 @@
     if (roomCode) {
       fetch(`${API}/party/leave`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({ code: roomCode, uid: myUid, name: myName, color: myColor }),
         keepalive: true
       }).catch(() => {});

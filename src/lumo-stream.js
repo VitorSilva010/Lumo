@@ -263,7 +263,7 @@
     try {
       const res = await fetch(`${API}/twitch/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({ refresh_token: twAuth.refresh_token }),
         signal: AbortSignal.timeout(10000)
       });
@@ -287,7 +287,7 @@
     try {
       const res = await fetch(`${API}/twitch/mod`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({
           ...payload,
           access_token: twAuth.access_token,
@@ -428,7 +428,7 @@
     try {
       const res = await fetch(`${API}/livepix/config`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({ key: cfg.pixKey, client_id: clientId.trim(), client_secret: clientSecret.trim() }),
         signal: AbortSignal.timeout(10000)
       });
@@ -467,7 +467,7 @@
     try {
       const res = await fetch(`${API}/livepix/test`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({ key: cfg.pixKey }),
         signal: AbortSignal.timeout(8000)
       });
@@ -633,7 +633,7 @@
     try {
       const res = await fetch(`${API}/stream/moderate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({ rules: cfg.aiRules, messages: batch }),
         signal: AbortSignal.timeout(11000)
       });

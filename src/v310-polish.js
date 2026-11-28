@@ -314,7 +314,7 @@
     const dataUrl = await compressImageToDataUrl(file);
     const res = await fetch(`${API}/chat/upload`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
       body: JSON.stringify({ dataUrl }),
       signal: AbortSignal.timeout(15000)
     });

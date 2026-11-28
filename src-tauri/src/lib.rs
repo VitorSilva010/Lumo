@@ -914,6 +914,7 @@ async fn open_watch_party_window(app: tauri::AppHandle, room_code: String, room_
     .min_inner_size(820.0, 520.0)
     .center()
     .resizable(true)
+        .additional_browser_args("--autoplay-policy=no-user-gesture-required")
     .build()
     .map_err(|e| format!("Não foi possível abrir a janela do Lumo Video: {}", e))?;
     Ok(())
@@ -944,6 +945,7 @@ async fn open_youtube_login(app: tauri::AppHandle) -> Result<(), String> {
         .inner_size(520.0, 680.0)
         .center()
         .resizable(true)
+        .additional_browser_args("--autoplay-policy=no-user-gesture-required")
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36")
         .build()
         .map_err(|e| format!("Não foi possível abrir a janela do YouTube: {}", e))?;

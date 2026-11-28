@@ -69,7 +69,7 @@
     try {
       const res = await fetch(`${API}/party/create`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({
           uid: prof.uid,
           name: prof.name,
@@ -102,7 +102,7 @@
     try {
       const res = await fetch(`${API}/party/join`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
         body: JSON.stringify({ code, uid: prof.uid, name: prof.name, color: prof.color }),
         signal: AbortSignal.timeout(10000)
       });
