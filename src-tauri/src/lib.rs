@@ -890,6 +890,43 @@ fn delete_api_key(provider: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn close_watch_party_window(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("watch_party") {
+        let _ = win.destroy();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn save_session_token(token: String) -> Result<(), String> {
+    let entry = Entry::new("com.lumo.assistant", "lumo_session_token")
+        .map_err(|e| format!("Cofre indisponível: {}", e))?;
+    entry
+        .set_password(token.trim())
+        .map_err(|e| format!("Falha ao salvar sessão no cofre: {}", e))
+}
+
+#[tauri::command]
+fn get_session_token() -> Result<Option<String>, String> {
+    let entry = Entry::new("com.lumo.assistant", "lumo_session_token")
+        .map_err(|e| format!("Cofre indisponível: {}", e))?;
+    match entry.get_password() {
+        Ok(pw) if !pw.trim().is_empty() => Ok(Some(pw)),
+        Ok(_) => Ok(None),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(format!("Falha ao ler sessão do cofre: {}", e)),
+    }
+}
+
+#[tauri::command]
+fn clear_session_token() -> Result<(), String> {
+    if let Ok(entry) = Entry::new("com.lumo.assistant", "lumo_session_token") {
+        let _ = entry.delete_credential();
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn open_watch_party_window(app: tauri::AppHandle, room_code: String, room_title: String) -> Result<(), String> {
     let title = if room_title.trim().is_empty() {
         format!("Lumo Video — Sala {}", room_code)
@@ -1477,6 +1514,10 @@ pub fn run() {
             set_obs_invisible,
             open_youtube_login,
             open_watch_party_window,
+            close_watch_party_window,
+            save_session_token,
+            get_session_token,
+            clear_session_token,
             ask_gemini
         ])
         .run(tauri::generate_context!())

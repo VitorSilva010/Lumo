@@ -107,6 +107,7 @@
         signal: AbortSignal.timeout(10000)
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 404) { recentRooms = recentRooms.filter((x) => x.code !== code); try { localStorage.setItem(RECENT_KEY, JSON.stringify(recentRooms)); } catch (_) {} renderRecents(); }
       if (!res.ok || !data.ok) {
         if (typeof say === 'function') say(data.error || 'Sala não encontrada.', 3200, true);
       } else {
@@ -180,7 +181,7 @@
           <div class="lv-recent-title">${esc(r.title)}</div>
           <div class="lv-recent-code">${esc(r.code)}</div>
         </div>
-        <button type="button" class="btn-ghost" data-lv-rejoin="${esc(r.code)}" style="padding:5px 10px; font-size:10.5px;">Voltar</button>
+        <div style="display:flex; gap:4px;"><button type="button" class="btn-ghost" data-lv-rejoin="${esc(r.code)}" style="padding:5px 10px; font-size:10.5px;">Voltar</button><button type="button" class="btn-ghost" data-lv-del="${esc(r.code)}" title="Remover da lista" style="padding:5px 8px; font-size:10.5px; color:#f87171;">×</button></div>
       </div>
     `).join('');
   }
@@ -250,6 +251,13 @@
       joinRoom(view.querySelector('#lv-room-code').value);
     });
     view.querySelector('#lv-recent-list').addEventListener('click', (e) => {
+      const del = e.target.closest('[data-lv-del]');
+      if (del) {
+        recentRooms = recentRooms.filter((x) => x.code !== del.dataset.lvDel);
+        try { localStorage.setItem(RECENT_KEY, JSON.stringify(recentRooms)); } catch (_) {}
+        renderRecents();
+        return;
+      }
       const b = e.target.closest('[data-lv-rejoin]');
       if (b) joinRoom(b.dataset.lvRejoin);
     });

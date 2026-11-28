@@ -48,6 +48,8 @@
   const myColor = boot.color;
 
   let currentMode = 'screen';
+  let isHost = false;
+  let hasLeft = false;
   let syncTimer = 0;
   let syncInFlight = false;
   let lastSigId = 0;
@@ -644,6 +646,13 @@
       const res = await fetch(`${API}/party/sync?${qs.toString()}`, { signal: AbortSignal.timeout(7000) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
+        if (res.status === 404) {
+          showToast('Esta sala foi encerrada.', 2400);
+          removeFromRecents(roomCode);
+          syncInFlight = false;
+          setTimeout(() => leaveRoom(true, false), 1100);
+          return;
+        }
         document.getElementById('wp-conn-status').textContent = data.error || 'Reconectando...';
         syncInFlight = false;
         return;
@@ -653,6 +662,9 @@
       if (data.room?.title) {
         roomTitle = data.room.title;
         document.getElementById('wp-room-title').textContent = roomTitle;
+        isHost = Boolean(data.room?.host_uid && data.room.host_uid === myUid);
+        const closeBtn = document.getElementById('wp-close-room-btn');
+        if (closeBtn) closeBtn.style.display = isHost ? 'inline-block' : 'none';
       }
 
       // Sincroniza lista de participantes e conexões WebRTC
@@ -701,7 +713,24 @@
     syncInFlight = false;
   }
 
-  function leaveRoom(closeWin = true) {
+  function removeFromRecents(codeToDel) {
+    try {
+      const list = JSON.parse(localStorage.getItem('lumo_wp_recent_v1') || '[]');
+      if (Array.isArray(list)) {
+        localStorage.setItem('lumo_wp_recent_v1', JSON.stringify(list.filter((x) => x.code !== codeToDel)));
+      }
+    } catch (_) {}
+  }
+
+  async function leaveRoom(closeWin = true, closeRoom = false) {
+    if (hasLeft) {
+      if (closeWin) {
+        if (invoke) await invoke('close_watch_party_window').catch(() => window.close());
+        else window.close();
+      }
+      return;
+    }
+    hasLeft = true;
     clearInterval(syncTimer);
     stopScreenShare();
     if (localMicStream) {
@@ -710,14 +739,22 @@
     }
     for (const uid of Array.from(peerConns.keys())) closePeer(uid);
     if (roomCode) {
-      fetch(`${API}/party/leave`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
-        body: JSON.stringify({ code: roomCode, uid: myUid, name: myName, color: myColor }),
-        keepalive: true
-      }).catch(() => {});
+      try {
+        const res = await fetch(`${API}/party/leave`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
+          body: JSON.stringify({ code: roomCode, uid: myUid, name: myName, color: myColor, close_room: Boolean(closeRoom) }),
+          keepalive: true,
+          signal: AbortSignal.timeout(2500)
+        });
+        const d = await res.json().catch(() => ({}));
+        if (closeRoom || d.closed) removeFromRecents(roomCode);
+      } catch (_) {}
     }
-    if (closeWin) window.close();
+    if (closeWin) {
+      if (invoke) await invoke('close_watch_party_window').catch(() => window.close());
+      else window.close();
+    }
   }
 
   // === EVENTOS DA UI ===
@@ -735,7 +772,8 @@
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else el.requestFullscreen?.().catch(() => {});
   });
-  document.getElementById('wp-leave-btn').addEventListener('click', () => leaveRoom(true));
+  document.getElementById('wp-leave-btn').addEventListener('click', () => leaveRoom(true, false));
+  document.getElementById('wp-close-room-btn')?.addEventListener('click', () => leaveRoom(true, true));
 
   document.querySelectorAll('[data-wp-mode]').forEach((b) => {
     b.addEventListener('click', () => setModeUI(b.dataset.wpMode, true));
@@ -832,11 +870,12 @@
 
   // Troca de sala se o usuário abrir outra sala pela cápsula
   if (listen) {
-    listen('wp-switch-room', () => {
+    listen('wp-switch-room', async () => {
       try {
         const next = JSON.parse(localStorage.getItem('lumo_wp_boot') || 'null');
         if (next && next.code && next.code !== roomCode) {
-          leaveRoom(false);
+          await leaveRoom(false, false);
+          hasLeft = false;
           roomCode = next.code;
           roomTitle = next.title || `Sala ${roomCode}`;
           lastSigId = 0; lastMsgId = 0; chatMsgs = []; peers = [];

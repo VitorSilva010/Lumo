@@ -1,0 +1,125 @@
+/* === LUMO SECURITY FASE 1: CONTA LUMO (LOGIN GOOGLE + COFRE WINDOWS) === */
+.la-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-color: var(--accent-glow) !important;
+  background: linear-gradient(145deg, var(--accent-soft), rgba(255, 255, 255, 0.02)) !important;
+}
+.la-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.la-shield {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(34, 197, 94, 0.42);
+  color: #4ade80;
+}
+.la-shield.off {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fbbf24;
+}
+.la-desc {
+  font-size: 10.4px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.la-profile {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.la-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--accent-glow);
+  background: var(--accent-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.la-info {
+  min-width: 0;
+  flex: 1;
+}
+.la-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.la-email {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.la-tag-pill {
+  display: inline-block;
+  margin-top: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.8px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.la-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.la-google-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #0b0e14;
+  font-size: 11.4px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.la-google-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.la-danger-box {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+.la-danger-box.open {
+  display: flex;
+}
+.la-btn-danger {
+  border: 1px solid rgba(239, 68, 68, 0.48);
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  font-size: 10.2px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
