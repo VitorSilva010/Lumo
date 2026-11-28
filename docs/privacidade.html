@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de Privacidade — Lumo (Lumo Labs)</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --card: #11141e;
+      --border: rgba(255, 255, 255, 0.09);
+      --accent: #f6b974;
+      --text: #f3f4f6;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      line-height: 1.65;
+      padding: 32px 18px 56px;
+    }
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px rgba(246, 185, 116, 0.55);
+    }
+    .back {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(246, 185, 116, 0.35);
+      background: rgba(246, 185, 116, 0.08);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      letter-spacing: -0.4px;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 22px;
+    }
+    h2 {
+      margin: 24px 0 8px;
+      font-size: 16px;
+      color: var(--accent);
+    }
+    p, li {
+      color: #cbd5e1;
+      font-size: 14.2px;
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0;
+    }
+    li { margin-bottom: 6px; }
+    code {
+      background: rgba(255, 255, 255, 0.07);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: #f8fafc;
+    }
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <a class="brand" href="./index.html"><span class="dot"></span> Lumo · Lumo Labs</a>
+      <a class="back" href="./index.html">← Voltar ao site</a>
+    </div>
+
+    <article class="card">
+      <h1>Política de Privacidade</h1>
+      <div class="meta">Última atualização: novembro de 2026 · Responsável: Lumo Labs (Vitor Silva)</div>
+
+      <p>
+        Esta Política de Privacidade explica quais dados o aplicativo <strong>Lumo</strong> (Windows Desktop e Companion Mobile) coleta, como eles são protegidos e como você pode controlá-los ou excluí-los a qualquer momento, em conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018) e as diretrizes da Microsoft Store.
+      </p>
+
+      <h2>1. Dados coletados e finalidade</h2>
+      <ul>
+        <li><strong>Conta Lumo (Login com Google):</strong> nome de exibição, endereço de e-mail, foto de perfil e identificador único (<code>sub</code>) fornecidos pelo Google OAuth exclusivamente para autenticar sua conta, sincronizar sua Lumo Tag e proteger suas rotas privadas.</li>
+        <li><strong>Lumo Ping (Amigos e Mensagens):</strong> Lumo Tag, lista de amizades, status opcional de atividade e mensagens diretas (texto, figurinhas e imagens enviadas por você).</li>
+        <li><strong>Lumo Video (Watch Party &amp; Voice Chat):</strong> código temporário da sala, lista de participantes conectados, mensagens da sala e sinais técnicos WebRTC. O áudio e o vídeo espelhado trafegam em conexão ponto a ponto (P2P) e não são gravados em servidor.</li>
+        <li><strong>Lumo Stream (Twitch e LivePix):</strong> tokens de sessão da Twitch para moderação solicitada por você e credenciais da API LivePix (<code>Client ID</code> e <code>Client Secret</code>) fornecidas voluntariamente para leitura de alertas da sua live.</li>
+        <li><strong>Assistente IA e utilitários:</strong> prompts enviados ao chat da IA, links solicitados para resumo e áudios enviados para transcrição são processados apenas para gerar a resposta solicitada e não são vendidos ou usados para publicidade.</li>
+      </ul>
+
+      <h2>2. Segurança e armazenamento</h2>
+      <ul>
+        <li><strong>Cofre Nativo do Windows:</strong> o token assinado (HMAC-SHA256) da sua Conta Lumo é armazenado no Gerenciador de Credenciais do Windows (<code>keyring</code>), fora do armazenamento comum do navegador.</li>
+        <li><strong>Criptografia em trânsito e em repouso:</strong> toda comunicação usa HTTPS/TLS. Credenciais sensíveis do LivePix armazenadas no servidor são criptografadas com <strong>AES-256-GCM</strong> antes da gravação.</li>
+        <li><strong>Controle de acesso estrito:</strong> todas as rotas privadas exigem autenticação válida e verificação de posse da conversa, sala ou webhook no servidor.</li>
+      </ul>
+
+      <h2>3. Retenção e exclusão automática</h2>
+      <ul>
+        <li><strong>Mensagens diretas (Lumo Ping) e imagens enviadas:</strong> removidas automaticamente após até <strong>7 dias</strong>.</li>
+        <li><strong>Salas de Watch Party:</strong> encerradas e apagadas automaticamente assim que todos os participantes saem (ou em no máximo 24 horas).</li>
+        <li><strong>Alertas de live (LivePix):</strong> removidos automaticamente após <strong>48 horas</strong>.</li>
+        <li><strong>Itens do Bolso Sincronizado:</strong> expiração automática em <strong>24 horas</strong>.</li>
+      </ul>
+
+      <h2>4. Compartilhamento com terceiros</h2>
+      <p>
+        O Lumo <strong>não vende, aluga nem compartilha</strong> seus dados pessoais com corretores de dados ou redes de anúncios. Os dados trafegam apenas pela infraestrutura técnica estritamente necessária para o funcionamento dos recursos escolhidos por você: Cloudflare (hospedagem da API, banco D1 e KV), Google (autenticação OAuth e IA), Groq (IA e transcrição de áudio), Twitch e LivePix (quando conectados manualmente por você).
+      </p>
+
+      <h2>5. Seus direitos e exclusão da conta</h2>
+      <p>
+        Você pode encerrar todas as sessões ativas ou <strong>excluir permanentemente sua Conta Lumo e todos os dados vinculados</strong> diretamente dentro do aplicativo, em <strong>Configurações → Conta Lumo → Excluir conta</strong>. Também é possível revogar o acesso da Conta Google a qualquer momento nas configurações de segurança da sua Conta Google.
+      </p>
+
+      <h2>6. Contato</h2>
+      <p>
+        Para dúvidas, solicitações sobre privacidade ou suporte técnico, entre em contato pelo repositório oficial do projeto em
+        <a href="https://github.com/VitorSilva010/Lumo" target="_blank" rel="noopener" style="color:var(--accent);">github.com/VitorSilva010/Lumo</a>.
+      </p>
+    </article>
+
+    <footer>Lumo Labs · Todos os direitos reservados</footer>
+  </div>
+</body>
+</html>

@@ -311,6 +311,16 @@
       `;
       card.querySelector('#la-google-btn').addEventListener('click', startGoogleLogin);
     }
+
+    const privRow = document.createElement('div');
+    privRow.style.cssText = 'display:flex; justify-content:flex-end; margin-top:2px;';
+    privRow.innerHTML = '<button type="button" style="background:none;border:none;padding:0;color:var(--muted);font-size:9.6px;cursor:pointer;text-decoration:underline;">Política de Privacidade</button>';
+    privRow.querySelector('button').addEventListener('click', () => {
+      const u = 'https://vitorsilva010.github.io/Lumo/privacidade.html';
+      if (typeof invoke === 'function') invoke('open_external_url', { url: u }).catch(() => window.open(u, '_blank'));
+      else window.open(u, '_blank');
+    });
+    card.appendChild(privRow);
   }
 
   renderAccountCard();
