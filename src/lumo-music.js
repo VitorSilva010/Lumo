@@ -6,7 +6,7 @@
   const AUDIUS_API = 'https://api.audius.co/v1';
   const PAGES_BASE = 'https://vitorsilva010.github.io/Lumo';
   const YT_BRIDGE_URL = PAGES_BASE + '/yt-player.html';
-  const SP_BRIDGE_URL = PAGES_BASE + '/spotify-player.html';
+  const SP_BRIDGE_URL = PAGES_BASE + '/spotify-player.html?v=4011';
   const SP_REDIRECT_URI = PAGES_BASE + '/spotify-cb.html';
   const DEFAULT_SP_CLIENT_ID = 'f8799bf94c3a4d4b970a0fdd03b0a593';
   const WORKER_BASE = (typeof API_BASE !== 'undefined' ? API_BASE : 'https://lumo-ai.sivavieiravitor.workers.dev');
@@ -708,23 +708,7 @@
       renderHero();
       renderLibrary();
 
-      window.__lumoMusicActive = true;
-      window.__lumoMusicGraceUntil = Date.now() + 10000;
-      const plMeta = spPlaylists.find((x) => x.id === plId);
-      currentTrack = {
-        id: 'sp_pl_' + plId,
-        source: 'spotify',
-        uri: 'spotify:playlist:' + plId,
-        title: plName || plMeta?.name || 'Playlist Spotify',
-        artist: 'Conectando ao Spotify...',
-        artwork: plMeta?.images?.[0]?.url || '',
-        duration: 0
-      };
-      curTime = 0;
-      duration = 0;
-      isPlaying = true;
-      syncGlobalVisuals();
-      renderHero();
+      sendSp({ type: 'sp-activate' });
       const devId = await initSpDeviceIfNeeded();
       const token = await spGetValidToken();
       if (reqId !== playReqSeq || !currentTrack) return;
@@ -1066,7 +1050,7 @@
     try {
       let url;
       if (query.trim()) {
-        url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(query.trim())}&type=track&limit=15&market=from_token`;
+        url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(query.trim())}&type=track&limit=10&market=from_token`;
       } else if (chip === 'likes') {
         url = 'https://api.spotify.com/v1/me/tracks?limit=50&market=from_token';
       } else if (chip === 'playlists') {
@@ -1081,7 +1065,7 @@
         renderLibrary();
         return;
       } else {
-        url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(chip)}&type=track&limit=20&market=from_token`;
+        url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(chip)}&type=track&limit=10&market=from_token`;
       }
 
       const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
