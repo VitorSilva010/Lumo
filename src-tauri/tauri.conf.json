@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Lumo",
-  "version": "4.0.9",
+  "version": "4.0.10",
   "identifier": "com.lumo.assistant",
   "build": {
     "frontendDist": "../src"

@@ -725,9 +725,9 @@ body.surface-light .lm-lyrics-head {
   position: fixed;
   width: 1px;
   height: 1px;
-  left: -9999px;
-  top: -9999px;
-  opacity: 0;
+  left: 0;
+  bottom: 0;
+  opacity: 0.001;
   pointer-events: none;
   overflow: hidden;
 }

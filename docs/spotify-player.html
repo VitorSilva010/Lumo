@@ -88,6 +88,9 @@
       player.addListener('playback_error', ({ message }) => {
         post({ type: 'lumo-sp-error', kind: 'playback', message });
       });
+      player.addListener('autoplay_failed', () => {
+        post({ type: 'lumo-sp-error', kind: 'autoplay', message: 'Autoplay bloqueado pelo WebView' });
+      });
 
       player.addListener('player_state_changed', (st) => {
         if (!st) return;
@@ -164,7 +167,13 @@
         currentToken = m.token || '';
       } else if (m.type === 'sp-pause' && player) {
         player.pause().catch(() => {});
+      } else if (m.type === 'sp-activate' && player) {
+        try { if (typeof player.activateElement === 'function') player.activateElement(); } catch (_) {}
+      } else if (m.type === 'sp-force-play' && player) {
+        try { if (typeof player.activateElement === 'function') player.activateElement(); } catch (_) {}
+        player.resume().catch(() => {});
       } else if (m.type === 'sp-resume' && player) {
+        try { if (typeof player.activateElement === 'function') player.activateElement(); } catch (_) {}
         player.resume().catch(() => {});
       } else if (m.type === 'sp-toggle' && player) {
         player.togglePlay().catch(() => {});
