@@ -200,8 +200,18 @@ struct UpdateInfo {
     mandatory: bool,
 }
 
+fn is_msix_packaged() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.to_str().map(|s| s.to_ascii_lowercase().contains("\\windowsapps\\")))
+        .unwrap_or(false)
+}
+
 #[tauri::command]
 async fn check_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
+    if is_msix_packaged() {
+        return Ok(None);
+    }
     let updater = app.updater().map_err(|e| e.to_string())?;
     match updater.check().await {
         Ok(Some(update)) => {
@@ -221,6 +231,9 @@ async fn check_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, Strin
 
 #[tauri::command]
 async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    if is_msix_packaged() {
+        return Ok(());
+    }
     let updater = app.updater().map_err(|e| e.to_string())?;
     if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
         update

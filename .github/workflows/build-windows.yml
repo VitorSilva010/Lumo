@@ -78,6 +78,10 @@ jobs:
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/nsis/*.sig
 
+      - name: Empacotar MSIX para Microsoft Store
+        shell: powershell
+        run: ./scripts/pack-msix.ps1
+
       - name: Disponibilizar tambem em Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -85,3 +89,5 @@ jobs:
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/lumo.exe
+            Lumo-*.msix
+            Lumo-Store-300x300.png
