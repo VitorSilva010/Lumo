@@ -998,22 +998,68 @@
       if (typeof say === 'function') say('Conecte sua conta Spotify Premium primeiro.', 2600, true);
       return;
     }
+    const reqId = ++playReqSeq;
     try {
-      if (typeof ensureSpDevice === 'function') {
-        const dev = await ensureSpDevice();
-        if (dev) {
-          const r = await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(dev)}`, {
-            method: 'PUT',
-            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ context_uri: `spotify:playlist:${plId}` })
-          });
-          if (r.ok || r.status === 204) {
-            if (typeof say === 'function') say(`Tocando playlist "${plName || 'Spotify'}"!`, 2400, true);
-            return;
-          }
+      audio.pause();
+      audio.removeAttribute('src');
+      destroyYtPlayer();
+      if (typeof stopAmbient === 'function') { try { stopAmbient(); } catch (_) {} }
+      if (typeof hopPill === 'function') hopPill();
+
+      const devId = await initSpDeviceIfNeeded();
+      if (reqId !== playReqSeq) return;
+      if (!devId) {
+        if (typeof say === 'function') say('Player do Spotify ainda iniciando. Tente novamente em 2 segundos.', 2800, true);
+        return;
+      }
+
+      const tryStart = () => fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(devId)}`, {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ context_uri: `spotify:playlist:${plId}` })
+      });
+
+      let r = await tryStart().catch(() => null);
+      if (!r || (!r.ok && r.status !== 204)) {
+        await fetch('https://api.spotify.com/v1/me/player', {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_ids: [devId], play: false })
+        }).catch(() => null);
+        await new Promise((res) => setTimeout(res, 380));
+        if (reqId !== playReqSeq) return;
+        r = await tryStart().catch(() => null);
+      }
+
+      if (r && (r.ok || r.status === 204)) {
+        isPlaying = true;
+        syncGlobalVisuals();
+        renderHero();
+        if (typeof say === 'function') say(`Tocando playlist "${plName || 'Spotify'}"!`, 2400, true);
+        return;
+      }
+
+      // Fallback: carrega as faixas da playlist na fila e toca a primeira
+      let trRes = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(plId)}/items?limit=50`, {
+        headers: { Authorization: 'Bearer ' + token }
+      }).catch(() => null);
+      if (!trRes || trRes.status === 404 || trRes.status === 400) {
+        trRes = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(plId)}/tracks?limit=50`, {
+          headers: { Authorization: 'Bearer ' + token }
+        }).catch(() => null);
+      }
+      if (trRes && trRes.ok) {
+        const data = await trRes.json().catch(() => ({}));
+        const tracks = (data.items || [])
+          .map((x) => mapSpotifyTrack(x?.item || x?.track || x))
+          .filter(Boolean);
+        if (tracks.length) {
+          await playTrack(tracks[0], tracks, 0);
+          return;
         }
       }
-      if (typeof say === 'function') say('Não consegui iniciar a playlist diretamente. Tente dar play em uma música primeiro.', 3200, true);
+
+      if (typeof say === 'function') say('Não consegui iniciar essa playlist no Spotify.', 3000, true);
     } catch (_) {
       if (typeof say === 'function') say('Falha ao tocar playlist no Spotify.', 2600, true);
     }
@@ -1366,8 +1412,8 @@
     const tabsHtml = `
       <div class="lm-lib-tabs">
         <button type="button" class="lm-lib-tab ${libTab === 'explore' ? 'active' : ''}" data-ltab="explore">Buscar</button>
-        <button type="button" class="lm-lib-tab ${libTab === 'queue' ? 'active' : ''}" data-ltab="queue">Fila (${queue.length})</button>
-        <button type="button" class="lm-lib-tab ${libTab === 'likes' ? 'active' : ''}" data-ltab="likes">Curtidas (${likes.length})</button>
+        <button type="button" class="lm-lib-tab ${libTab === 'queue' ? 'active' : ''}" data-ltab="queue">Fila <span class="lm-tab-cnt">${queue.length}</span></button>
+        <button type="button" class="lm-lib-tab ${libTab === 'likes' ? 'active' : ''}" data-ltab="likes">Curtidas <span class="lm-tab-cnt">${likes.length}</span></button>
         <button type="button" class="lm-lib-tab ${libTab === 'playlists' ? 'active' : ''}" data-ltab="playlists">Playlists</button>
       </div>`;
 
@@ -1450,9 +1496,9 @@
 
       body = `
         <div class="lm-src-switch three">
-          <button type="button" class="lm-src-pill ${searchSrc === 'spotify' ? 'active' : ''}" data-src="spotify">Spotify</button>
-          <button type="button" class="lm-src-pill ${searchSrc === 'youtube' ? 'active' : ''}" data-src="youtube">YouTube</button>
-          <button type="button" class="lm-src-pill ${searchSrc === 'audius' ? 'active' : ''}" data-src="audius">Audius</button>
+          <button type="button" class="lm-src-pill src-sp ${searchSrc === 'spotify' ? 'active' : ''}" data-src="spotify"><i class="lm-src-dot"></i>Spotify</button>
+          <button type="button" class="lm-src-pill src-yt ${searchSrc === 'youtube' ? 'active' : ''}" data-src="youtube"><i class="lm-src-dot"></i>YouTube</button>
+          <button type="button" class="lm-src-pill src-au ${searchSrc === 'audius' ? 'active' : ''}" data-src="audius"><i class="lm-src-dot"></i>Audius</button>
         </div>
         ${acctBanner}
         <form class="lm-search-row" id="lm-search-form">
