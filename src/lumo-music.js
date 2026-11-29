@@ -736,11 +736,43 @@
         return;
       }
 
-      const res = await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(devId)}`, {
+      const playSpUri = (uri) => fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(devId)}`, {
         method: 'PUT',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uris: [track.uri || `spotify:track:${track.id.replace(/^sp_/, '')}`] })
+        body: JSON.stringify({ uris: [uri] })
       }).catch(() => null);
+
+      const primaryUri = track.uri || `spotify:track:${track.id.replace(/^sp_/, '')}`;
+      let res = await playSpUri(primaryUri);
+
+      // Se o player Web Playback estava dormindo, transfere/acorda o dispositivo e tenta de novo
+      if (!res || !res.ok) {
+        await fetch('https://api.spotify.com/v1/me/player', {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_ids: [devId], play: false })
+        }).catch(() => null);
+        await new Promise((r) => setTimeout(r, 340));
+        if (reqId !== playReqSeq || !currentTrack) return;
+        res = await playSpUri(primaryUri);
+      }
+
+      // Fallback para faixas relancadas/ID antigo salvo em cache: busca versao reproduzivel na regiao
+      if ((!res || !res.ok) && track.title) {
+        const q = `${track.title} ${track.artist || ''}`.trim();
+        const sr = await fetch(`https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=3&market=from_token`, {
+          headers: { Authorization: 'Bearer ' + token }
+        }).catch(() => null);
+        if (sr && sr.ok) {
+          const sd = await sr.json().catch(() => ({}));
+          const alt = (sd.tracks?.items || []).find((x) => x && !x.is_local && x.is_playable !== false && x.uri);
+          if (alt && alt.uri && alt.uri !== primaryUri) {
+            if (reqId !== playReqSeq || !currentTrack) return;
+            currentTrack.uri = alt.uri;
+            res = await playSpUri(alt.uri);
+          }
+        }
+      }
 
       if (!res || !res.ok) {
         isPlaying = false;
@@ -1003,6 +1035,9 @@
   // === CATÁLOGOS: SPOTIFY WEB API, YOUTUBE & AUDIUS ===
   function mapSpotifyTrack(t) {
     if (!t || !t.id) return null;
+    if (t.is_local || String(t.uri || '').startsWith('spotify:local:')) return null;
+    if (t.type && t.type !== 'track') return null;
+    if (t.is_playable === false) return null;
     return {
       id: 'sp_' + t.id,
       uri: t.uri || ('spotify:track:' + t.id),
@@ -1031,9 +1066,9 @@
     try {
       let url;
       if (query.trim()) {
-        url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(query.trim())}&type=track&limit=10`;
+        url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(query.trim())}&type=track&limit=15&market=from_token`;
       } else if (chip === 'likes') {
-        url = 'https://api.spotify.com/v1/me/tracks?limit=25';
+        url = 'https://api.spotify.com/v1/me/tracks?limit=50&market=from_token';
       } else if (chip === 'playlists') {
         const pr = await fetch('https://api.spotify.com/v1/me/playlists?limit=20', {
           headers: { Authorization: 'Bearer ' + token }
@@ -1046,7 +1081,7 @@
         renderLibrary();
         return;
       } else {
-        url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(chip)}&type=track&limit=20`;
+        url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(chip)}&type=track&limit=20&market=from_token`;
       }
 
       const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
@@ -1112,11 +1147,11 @@
       }
 
       // Fallback: carrega as faixas da playlist na fila e toca a primeira
-      let trRes = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(plId)}/items?limit=50`, {
+      let trRes = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(plId)}/items?limit=50&market=from_token`, {
         headers: { Authorization: 'Bearer ' + token }
       }).catch(() => null);
       if (!trRes || trRes.status === 404 || trRes.status === 400) {
-        trRes = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(plId)}/tracks?limit=50`, {
+        trRes = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(plId)}/tracks?limit=50&market=from_token`, {
           headers: { Authorization: 'Bearer ' + token }
         }).catch(() => null);
       }
@@ -1147,11 +1182,11 @@
     spChip = 'pl-view';
     renderLibrary();
     try {
-      let res = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(plId)}/items?limit=50`, {
+      let res = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(plId)}/items?limit=50&market=from_token`, {
         headers: { Authorization: 'Bearer ' + token }
       });
       if (res.status === 404 || res.status === 400) {
-        res = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(plId)}/tracks?limit=50`, {
+        res = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(plId)}/tracks?limit=50&market=from_token`, {
           headers: { Authorization: 'Bearer ' + token }
         });
       }
