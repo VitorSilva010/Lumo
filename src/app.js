@@ -38,7 +38,7 @@ let pocketFiles = [];
 
 const viewTitles = {
   resumo: 'Lumo', kit: 'Kit Rápido', midia: 'Lumo Music',
-  bolso: 'Bandeja Mágica', ia: 'IA Lumo', util: 'Foco & PC',
+  bolso: 'Bandeja', ia: 'IA Lumo', util: 'Foco & PC',
   mobile: 'Lumo Celular', aparencia: 'Aparência', stream: 'Stream', video: 'Lumo Video', config: 'Configurações'
 };
 

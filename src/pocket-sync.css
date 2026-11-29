@@ -591,3 +591,9 @@ body.surface-light .bolso-drop-tags span,
 body.surface-light .cp-ico {
   background: rgba(15, 23, 42, 0.065);
 }
+
+/* Filtro sob demanda (só com 2+ arquivos) */
+#v37-bolso-bar[hidden] { display: none !important; }
+#v37-bolso-bar {
+  animation: bolsoItemIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}

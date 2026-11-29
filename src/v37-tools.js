@@ -28,32 +28,18 @@
     const list = document.getElementById('pocket-list');
     if (!view || !dz || !list || document.getElementById('v37-bolso-bar')) return;
 
-    // Envolve ícone do dropzone em badge + adiciona chips de formatos
-    const dzSvg = dz.querySelector('svg');
-    if (dzSvg && !dz.querySelector('.v37-drop-icon')) {
-      const wrap = document.createElement('div');
-      wrap.className = 'v37-drop-icon';
-      dzSvg.parentNode.insertBefore(wrap, dzSvg);
-      wrap.appendChild(dzSvg);
-    }
-    if (!dz.querySelector('.v37-fmt-chips')) {
-      const chips = document.createElement('div');
-      chips.className = 'v37-fmt-chips';
-      chips.innerHTML = ['PNG · JPG · WEBP', 'PDF · TXT', 'MP3 · OGG'].map((t) => `<span class="v37-fmt-chip">${t}</span>`).join('');
-      dz.appendChild(chips);
-    }
-
     // Feedback visual de arrastar arquivo
     ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, () => dz.classList.add('drag-active')));
     ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, () => dz.classList.remove('drag-active')));
 
-    // Barra de busca e filtro por tipo acima da lista
+    // Barra de busca e filtro sob demanda (só aparece com 2+ arquivos na bandeja)
     let activeFilter = 'all';
     let filterQuery = '';
 
     const bar = document.createElement('div');
     bar.id = 'v37-bolso-bar';
     bar.className = 'v37-bolso-toolbar';
+    bar.hidden = true;
     bar.innerHTML = `
       <div class="v37-bolso-search">
         <input type="text" id="v37-bolso-q" placeholder="Filtrar arquivos na bandeja..." />
@@ -66,8 +52,12 @@
       </div>`;
     list.parentNode.insertBefore(bar, list);
 
-    function detectKind(text) {
-      const l = String(text || '').toLowerCase();
+    function detectKind(el) {
+      const tag = (el.querySelector('.bolso-kind')?.textContent || '').trim().toUpperCase();
+      if (tag === 'IMG') return 'img';
+      if (tag === 'ÁUDIO' || tag === 'AUDIO') return 'aud';
+      if (tag === 'DOC') return 'doc';
+      const l = String(el.textContent || '').toLowerCase();
       if (/\.(png|jpe?g|webp|gif|bmp|svg)\b|imagem|converter/.test(l)) return 'img';
       if (/\.(mp3|ogg|wav|m4a|flac|opus)\b|áudio|audio|transcrev/.test(l)) return 'aud';
       if (/\.(pdf|txt|md|docx?|csv|json|js|ts|py|html|css)\b|resumir|doc/.test(l)) return 'doc';
@@ -75,17 +65,23 @@
     }
 
     function applyBolsoFilters() {
+      const items = Array.from(list.querySelectorAll('.bolso-item, .pocket-item'));
+      const showBar = items.length >= 2;
+      bar.hidden = !showBar;
+      if (!showBar) {
+        activeFilter = 'all';
+        filterQuery = '';
+        const inp = document.getElementById('v37-bolso-q');
+        if (inp) inp.value = '';
+        bar.querySelectorAll('[data-bf]').forEach((x) => x.classList.toggle('active', x.dataset.bf === 'all'));
+        items.forEach((el) => el.classList.remove('v37-hidden'));
+        return;
+      }
       const q = filterQuery.trim().toLowerCase();
-      const children = Array.from(list.children);
-      for (const el of children) {
-        const txt = (el.textContent || '').trim();
-        // Mantém a mensagem de pasta vazia visível quando não há itens
-        if (/Lumo_Arquivos/i.test(txt) && children.length === 1) {
-          el.classList.remove('v37-hidden');
-          continue;
-        }
-        const matchQ = !q || txt.toLowerCase().includes(q);
-        const matchF = activeFilter === 'all' || detectKind(txt) === activeFilter;
+      for (const el of items) {
+        const txt = (el.textContent || '').trim().toLowerCase();
+        const matchQ = !q || txt.includes(q);
+        const matchF = activeFilter === 'all' || detectKind(el) === activeFilter;
         el.classList.toggle('v37-hidden', !(matchQ && matchF));
       }
     }
@@ -102,6 +98,7 @@
       applyBolsoFilters();
     });
     new MutationObserver(applyBolsoFilters).observe(list, { childList: true });
+    applyBolsoFilters();
   }
 
   // =========================================================================
