@@ -23,25 +23,64 @@
     return localStorage.getItem('lumo_mobile_sync') === 'true';
   }
 
-  // Injeta card Bolso Nuvem dentro de #view-bolso
-  const bolsoView = document.getElementById('view-bolso');
-  if (bolsoView && !document.getElementById('cloud-pocket-card')) {
-    bolsoView.insertAdjacentHTML(
+  // Controle fluido das abas Bandeja / Bolso Nuvem + feedback visual de arraste
+  window.switchBolsoTab = function (tab) {
+    const next = tab === 'cloud' ? 'cloud' : 'local';
+    const seg = document.getElementById('bolso-tabs');
+    if (seg) {
+      seg.dataset.active = next;
+      seg.querySelectorAll('.bolso-seg-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.btab === next);
+      });
+    }
+    const pLocal = document.getElementById('bolso-pane-local');
+    const pCloud = document.getElementById('bolso-pane-cloud');
+    if (pLocal) pLocal.classList.toggle('active', next === 'local');
+    if (pCloud) pCloud.classList.toggle('active', next === 'cloud');
+    if (next === 'cloud' && typeof refreshCloudPocket === 'function') refreshCloudPocket(false);
+  };
+
+  const dz = document.getElementById('drop-zone');
+  if (dz && !dz.dataset.dragFxBound) {
+    dz.dataset.dragFxBound = '1';
+    dz.addEventListener('dragenter', () => dz.classList.add('is-over'));
+    dz.addEventListener('dragover', () => dz.classList.add('is-over'));
+    dz.addEventListener('dragleave', () => dz.classList.remove('is-over'));
+    dz.addEventListener('drop', () => {
+      dz.classList.remove('is-over');
+      dz.classList.add('is-dropped');
+      setTimeout(() => dz.classList.remove('is-dropped'), 420);
+    });
+  }
+
+  // Injeta Bolso Nuvem dentro da aba dedicada (#cloud-pocket-slot)
+  const cloudSlot = document.getElementById('cloud-pocket-slot') || document.getElementById('view-bolso');
+  if (cloudSlot && !document.getElementById('cloud-pocket-card')) {
+    cloudSlot.insertAdjacentHTML(
       'afterbegin',
-      `<div class="card cloud-pocket-card" id="cloud-pocket-card">
-        <div class="label-xs">
-          <span>Bolso Nuvem · Celular ↔ PC</span>
-          <button type="button" class="cp-mini" onclick="refreshCloudPocket(true)">↻</button>
+      `<div class="cloud-pocket-card" id="cloud-pocket-card">
+        <div class="cp-head">
+          <div class="cp-head-text">
+            <span class="cp-title">Celular ↔ PC</span>
+            <span class="cp-sub" id="cp-status-sub">Sincronia instantânea</span>
+          </div>
+          <button type="button" class="cp-refresh" id="cp-refresh-btn" title="Atualizar" onclick="this.classList.add('spin'); setTimeout(() => this.classList.remove('spin'), 520); refreshCloudPocket(true)">
+            <svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          </button>
         </div>
         <div class="cp-actions">
-          <button type="button" class="cp-btn" onclick="pushClipboardToCloudPocket()">📋 Enviar Ctrl+C</button>
-          <label class="cp-btn" style="cursor:pointer;">
-            📎 Enviar Arquivo
+          <button type="button" class="cp-btn primary" onclick="pushClipboardToCloudPocket()">
+            <svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Enviar Ctrl+C</span>
+          </button>
+          <label class="cp-btn">
+            <svg class="ic ic-xs" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            <span>Enviar Arquivo</span>
             <input type="file" id="cp-file-input" style="display:none;" onchange="pushFileToCloudPocket(this)" />
           </label>
         </div>
         <div class="cp-list" id="cp-list">
-          <div style="font-size:10.5px; color:var(--muted); text-align:center; padding:8px;">Carregando Bolso Nuvem...</div>
+          <div class="bolso-empty"><div class="bolso-empty-sub">Carregando Bolso Nuvem...</div></div>
         </div>
       </div>`
     );
@@ -49,37 +88,66 @@
 
   function renderList() {
     const list = document.getElementById('cp-list');
-    if (!list) return;
+    const dot = document.getElementById('bolso-cloud-dot');
+    const cnt = document.getElementById('bolso-cnt-cloud');
+    const sub = document.getElementById('cp-status-sub');
     const token = getToken();
-    if (!token || !isSyncOn()) {
-      list.innerHTML = `<div style="font-size:10.5px; color:var(--muted); text-align:center; padding:8px;">Ative o pareamento no ícone de <strong>Celular</strong> no topo para sincronizar com o Lumo Mobile.</div>`;
+    const online = Boolean(token && isSyncOn());
+
+    if (dot) dot.classList.toggle('on', online);
+    if (cnt) {
+      cnt.textContent = String(items.length);
+      cnt.hidden = !online || items.length === 0;
+    }
+    if (sub) {
+      sub.textContent = online
+        ? (items.length ? `${items.length} item(ns) sincronizado(s)` : 'Conectado · pronto para receber')
+        : 'Pareamento desativado';
+    }
+    if (!list) return;
+
+    if (!online) {
+      list.innerHTML = `<div class="bolso-empty">
+        <div class="bolso-empty-title">Conecte seu celular</div>
+        <div class="bolso-empty-sub">Abra o ícone de <strong>Celular</strong> no topo para parear o Lumo Mobile e trocar arquivos ou Ctrl+C em segundos.</div>
+      </div>`;
       return;
     }
     if (!items.length) {
-      list.innerHTML = `<div style="font-size:10.5px; color:var(--muted); text-align:center; padding:8px;">Vazio · Envie um arquivo ou Ctrl+C acima ou pelo celular.</div>`;
+      list.innerHTML = `<div class="bolso-empty">
+        <div class="bolso-empty-title">Bolso Nuvem vazio</div>
+        <div class="bolso-empty-sub">Envie um Ctrl+C ou arquivo acima, ou compartilhe direto pelo Lumo Mobile.</div>
+      </div>`;
       return;
     }
-    list.innerHTML = items.map((it) => {
-      const src = it.source === 'mobile' ? '📱 Celular' : '💻 PC';
+
+    const icPhone = '<svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>';
+    const icPc = '<svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+    const icClose = '<svg class="ic ic-xs" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+    list.innerHTML = items.map((it, idx) => {
+      const isMob = it.source === 'mobile';
+      const srcTag = isMob ? 'Celular' : 'PC';
       const primaryBtn = it.kind === 'file'
-        ? `<button type="button" class="cp-mini" onclick="downloadCloudPocketItem(${it.id})">Baixar</button>`
+        ? `<button type="button" class="cp-mini primary" onclick="downloadCloudPocketItem(${it.id})">Baixar</button>`
         : (it.kind === 'url'
-            ? `<button type="button" class="cp-mini" onclick="openCloudPocketItem(${it.id})">Abrir</button>`
-            : `<button type="button" class="cp-mini" onclick="copyCloudPocketItem(${it.id})">Copiar</button>`);
-      return `<div class="cp-item">
+            ? `<button type="button" class="cp-mini primary" onclick="openCloudPocketItem(${it.id})">Abrir</button>`
+            : `<button type="button" class="cp-mini primary" onclick="copyCloudPocketItem(${it.id})">Copiar</button>`);
+      return `<div class="cp-item" style="--stagger:${Math.min(idx, 6)}">
+        <div class="cp-ico ${isMob ? 'mob' : ''}">${isMob ? icPhone : icPc}</div>
         <div class="cp-info">
           <div class="cp-name" title="${esc(it.name)}">${esc(it.name)}</div>
-          <div class="cp-meta">${src} · ${fmtBytes(it.size || 0)}</div>
+          <div class="cp-meta"><span class="bolso-kind">${srcTag}</span><span>${fmtBytes(it.size || 0)}</span></div>
         </div>
         <div class="cp-mini-row">
           ${primaryBtn}
-          <button type="button" class="cp-mini" onclick="deleteCloudPocketItem(${it.id})">×</button>
+          <button type="button" class="bolso-del" title="Apagar" onclick="deleteCloudPocketItem(${it.id})">${icClose}</button>
         </div>
       </div>`;
     }).join('');
   }
 
-  async function refreshCloudPocket(manual = false) {
+    async function refreshCloudPocket(manual = false) {
     const token = getToken();
     if (!token || !isSyncOn() || busy) { renderList(); return; }
     busy = true;

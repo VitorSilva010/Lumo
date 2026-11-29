@@ -434,20 +434,47 @@
 
       <!-- VIEW 4: BOLSO -->
       <div class="view" id="view-bolso">
-        <div class="drop-zone" id="drop-zone" onclick="openFilePicker()">
-          <svg class="ic ic-lg" style="color:var(--accent);" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-          <div style="font-size:12.5px; font-weight:600;">Bandeja Mágica</div>
-          <p>Arraste imagens, PDFs, textos ou áudios (.ogg/.mp3) para converter, resumir ou transcrever.</p>
-          <input type="file" id="file-picker" multiple style="display:none;" onchange="onFilePicked(this.files)" />
+        <div class="bolso-seg" id="bolso-tabs" role="tablist" data-active="local">
+          <span class="bolso-seg-thumb" aria-hidden="true"></span>
+          <button type="button" class="bolso-seg-btn active" data-btab="local" onclick="switchBolsoTab('local')">
+            <svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            <span>Bandeja</span>
+            <span class="bolso-cnt" id="bolso-cnt-local" hidden>0</span>
+          </button>
+          <button type="button" class="bolso-seg-btn" data-btab="cloud" onclick="switchBolsoTab('cloud')">
+            <span class="bolso-dot" id="bolso-cloud-dot"></span>
+            <svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            <span>Bolso Nuvem</span>
+            <span class="bolso-cnt" id="bolso-cnt-cloud" hidden>0</span>
+          </button>
         </div>
-        <div class="card" style="padding:8px 12px;">
-          <div class="card-row">
-            <span style="font-size:11px; color:var(--muted);">Compressão: <strong id="q-val" style="color:var(--accent);">80%</strong></span>
-            <input type="range" id="img-quality" min="25" max="95" value="80" oninput="document.getElementById('q-val').textContent=this.value+'%'" style="width:110px; accent-color:var(--accent);" />
+
+        <div class="bolso-pane active" id="bolso-pane-local">
+          <div class="drop-zone bolso-drop" id="drop-zone" onclick="openFilePicker()">
+            <div class="bolso-drop-icon">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            </div>
+            <div class="bolso-drop-title">Solte arquivos ou clique para escolher</div>
+            <div class="bolso-drop-tags">
+              <span>Imagens</span><span>PDF & Docs</span><span>Áudio IA</span>
+            </div>
+            <input type="file" id="file-picker" multiple style="display:none;" onchange="onFilePicked(this.files)" />
           </div>
+
+          <div class="bolso-qbar" id="bolso-quality-bar" hidden>
+            <div class="bolso-qbar-lbl">
+              <svg class="ic ic-xs" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+              <span>Qualidade da imagem</span>
+              <strong id="q-val">80%</strong>
+            </div>
+            <input type="range" id="img-quality" min="25" max="95" value="80" oninput="document.getElementById('q-val').textContent=this.value+'%'" />
+          </div>
+
+          <div id="pocket-list" class="bolso-list"></div>
         </div>
-        <div id="pocket-list" style="display:flex; flex-direction:column; gap:8px;">
-          <div style="font-size:11.5px; color:var(--muted); text-align:center; margin-top:12px;">Salvos em <strong>Área de Trabalho\Lumo_Arquivos</strong>.</div>
+
+        <div class="bolso-pane" id="bolso-pane-cloud">
+          <div id="cloud-pocket-slot"></div>
         </div>
       </div>
 

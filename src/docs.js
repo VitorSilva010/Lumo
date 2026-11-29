@@ -354,55 +354,84 @@ window.appendMsg = function (text, who) {
 window.renderPocket = function () {
   const sub = document.getElementById('sub-bolso');
   if (sub) sub.textContent = pocketFiles.length ? `${pocketFiles.length} arquivo(s)` : 'Docs · Áudio · Img';
+
+  const cnt = document.getElementById('bolso-cnt-local');
+  if (cnt) {
+    cnt.textContent = String(pocketFiles.length);
+    cnt.hidden = pocketFiles.length === 0;
+  }
+
+  const hasImg = pocketFiles.some((f) => (f.type || '').startsWith('image/'));
+  const qbar = document.getElementById('bolso-quality-bar');
+  if (qbar) qbar.hidden = !hasImg;
+
   const list = document.getElementById('pocket-list');
   if (!list) return;
+
   if (!pocketFiles.length) {
-    list.innerHTML = '<div style="font-size:11.5px; color:var(--muted); text-align:center; margin-top:12px;">Salvos em <strong>Área de Trabalho\\Lumo_Arquivos</strong>.</div>';
+    list.innerHTML = `
+      <div class="bolso-empty">
+        <div class="bolso-empty-title">Bandeja limpa</div>
+        <div class="bolso-empty-sub">Converta imagens, resuma PDFs ou transcreva áudios. Exportações vão para <strong>Área de Trabalho\Lumo_Arquivos</strong>.</div>
+      </div>`;
     return;
   }
+
+  if (typeof window.switchBolsoTab === 'function' && window.__bolsoLastLen !== pocketFiles.length && pocketFiles.length > (window.__bolsoLastLen || 0)) {
+    window.switchBolsoTab('local');
+  }
+  window.__bolsoLastLen = pocketFiles.length;
+
+  const icAudio = '<svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
+  const icDoc = '<svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+  const icFile = '<svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>';
+  const icSpark = '<svg class="ic ic-xs" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>';
+  const icClose = '<svg class="ic ic-xs" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
   list.innerHTML = '';
   pocketFiles.forEach((f, idx) => {
     const isImg = (f.type || '').startsWith('image/');
     const isAud = isAudioFile(f);
     const isDoc = !isImg && !isAud && isDocFile(f);
+    const badge = isImg ? 'IMG' : isAud ? 'ÁUDIO' : isDoc ? 'DOC' : 'ARQ';
+
     const thumb = isImg
-      ? `<img class="pocket-thumb" src="${f.dataUrl}" />`
-      : `<div class="pocket-thumb">${isAud ? '🎙️' : isDoc ? '📄' : '📦'}</div>`;
+      ? `<div class="bolso-thumb is-img"><img src="${f.dataUrl}" alt="" /></div>`
+      : `<div class="bolso-thumb">${isAud ? icAudio : isDoc ? icDoc : icFile}</div>`;
 
     let actions = '';
     if (isImg) {
       actions = `
-        <button class="btn-ghost" onclick="convertImage(${idx},'image/webp','webp')">→ WebP</button>
-        <button class="btn-ghost" onclick="convertImage(${idx},'image/jpeg','jpg')">→ JPG</button>
-        <button class="btn-ghost" onclick="convertImage(${idx},'image/png','png')">→ PNG</button>
-        <button class="btn-ghost" onclick="convertImageToPdf(${idx})">→ PDF</button>`;
+        <button type="button" class="bolso-act primary" onclick="convertImage(${idx},'image/webp','webp')">WebP</button>
+        <button type="button" class="bolso-act" onclick="convertImage(${idx},'image/jpeg','jpg')">JPG</button>
+        <button type="button" class="bolso-act" onclick="convertImage(${idx},'image/png','png')">PNG</button>
+        <button type="button" class="bolso-act" onclick="convertImageToPdf(${idx})">PDF</button>`;
     } else if (isAud) {
       actions = `
-        <button class="btn-primary" style="padding:5px 10px; font-size:11px;" onclick="transcribePocketAudio(${idx})">🎙️ Transcrever & Resumir</button>
-        <button class="btn-ghost" onclick="saveRawPocket(${idx})">Salvar</button>`;
+        <button type="button" class="bolso-act primary" onclick="transcribePocketAudio(${idx})">${icSpark} Transcrever & Resumir</button>
+        <button type="button" class="bolso-act" onclick="saveRawPocket(${idx})">Salvar</button>`;
     } else if (isDoc) {
       actions = `
-        <button class="btn-primary" style="padding:5px 10px; font-size:11px;" onclick="readPocketDoc(${idx}, false)">✦ Resumir c/ IA</button>
-        <button class="btn-ghost" onclick="readPocketDoc(${idx}, true)">Perguntar</button>
-        <button class="btn-ghost" onclick="saveRawPocket(${idx})">Salvar</button>`;
+        <button type="button" class="bolso-act primary" onclick="readPocketDoc(${idx}, false)">${icSpark} Resumir IA</button>
+        <button type="button" class="bolso-act" onclick="readPocketDoc(${idx}, true)">Perguntar</button>
+        <button type="button" class="bolso-act" onclick="saveRawPocket(${idx})">Salvar</button>`;
     } else {
-      actions = `<button class="btn-ghost" onclick="saveRawPocket(${idx})">Salvar na pasta Lumo</button>`;
+      actions = `<button type="button" class="bolso-act primary" onclick="saveRawPocket(${idx})">Salvar na pasta Lumo</button>`;
     }
 
     const div = document.createElement('div');
-    div.className = 'pocket-item';
+    div.className = 'bolso-item';
+    div.style.setProperty('--stagger', String(Math.min(idx, 6)));
     div.innerHTML = `
-      <div class="pocket-head">
-        <div style="display:flex; align-items:center; gap:8px; overflow:hidden;">
-          ${thumb}
-          <div style="overflow:hidden;">
-            <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:255px;">${_esc(f.name)}</div>
-            <div style="font-size:10.5px; color:var(--muted);">${formatSize(f.size)}</div>
-          </div>
+      <div class="bolso-item-head">
+        ${thumb}
+        <div class="bolso-item-info">
+          <div class="bolso-item-name" title="${_esc(f.name)}">${_esc(f.name)}</div>
+          <div class="bolso-item-meta"><span class="bolso-kind">${badge}</span><span>${formatSize(f.size)}</span></div>
         </div>
-        <button class="del-btn" onclick="removePocket(${idx})">×</button>
+        <button type="button" class="bolso-del" title="Remover" onclick="removePocket(${idx})">${icClose}</button>
       </div>
-      <div class="pocket-actions">${actions}</div>`;
+      <div class="bolso-item-acts">${actions}</div>`;
     list.appendChild(div);
   });
 };
