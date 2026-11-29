@@ -561,7 +561,7 @@ function syncPlayVisuals() {
 }
 
 function detectMediaTitle(rawTitle) {
-  if (!rawTitle || activeAmbient) return;
+  if (!rawTitle || activeAmbient || window.__lumoMusicActive || Date.now() < (window.__lumoMusicGraceUntil || 0)) return;
   const lower = rawTitle.toLowerCase();
   let track = '';
   if (lower.includes(' - youtube music')) track = rawTitle.replace(/\s*-\s*youtube music.*$/i, '').trim();

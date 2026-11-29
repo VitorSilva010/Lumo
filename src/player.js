@@ -66,6 +66,11 @@
   }
 
   function updateStripAndMascot(title, sub, playing) {
+    const rawTitle = String(title || '').trim();
+    const isSelfTitle = /^(lumo(\s+(desktop|music|assistant|spotify.*))?|msedgewebview2|webview2|controle de m[ií]dia)$/i.test(rawTitle);
+    if (!internal.active && (isSelfTitle || window.__lumoMusicActive || Date.now() < (window.__lumoMusicGraceUntil || 0))) {
+      return;
+    }
     const tEl = document.getElementById('mini-media-title');
     const sEl = document.getElementById('mini-media-sub');
     const vEl = document.getElementById('midia-view-track');

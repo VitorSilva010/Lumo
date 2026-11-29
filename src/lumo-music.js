@@ -442,13 +442,34 @@
       }
       return;
     }
-    if (d.type === 'lumo-sp-state' && currentTrack?.source === 'spotify') {
+    if (d.type === 'lumo-sp-state' && (currentTrack?.source === 'spotify' || (!d.paused && d.track?.title))) {
       isPlaying = !d.paused;
+      if (isPlaying) window.__lumoMusicGraceUntil = Date.now() + 6000;
+      let trackChanged = false;
+      if (d.track && d.track.title) {
+        const nextId = d.track.id || ('sp_' + d.track.title);
+        if (!currentTrack || currentTrack.source !== 'spotify' || currentTrack.id !== nextId || currentTrack.title !== d.track.title) {
+          currentTrack = {
+            id: nextId,
+            source: 'spotify',
+            uri: d.track.uri || '',
+            title: d.track.title,
+            artist: d.track.artist || 'Spotify',
+            artwork: d.track.artwork || currentTrack?.artwork || '',
+            duration: d.duration || 0
+          };
+          activeLyricIdx = -1;
+          trackChanged = true;
+          recordRecent(currentTrack);
+          if (lyricsOpen) fetchLyricsFor(currentTrack);
+        }
+      }
       if (d.duration > 0) duration = d.duration;
       if (isPlaying && pendingJamSeek) setTimeout(checkPendingJamSeek, 250);
       if (!seeking && typeof d.current === 'number') curTime = d.current;
       syncGlobalVisuals();
       renderHero();
+      if (trackChanged) renderLibrary();
       updateProgressDOM();
       return;
     }
@@ -594,6 +615,38 @@
         img.classList.remove('show');
         if (dot) dot.style.display = '';
       }
+      const pmpTitle = mini.querySelector('.pmp-title');
+      const pmpPlay = mini.querySelector('.pmp-btn.play');
+      if (pmpTitle && currentTrack?.title && pmpTitle.textContent !== currentTrack.title) {
+        pmpTitle.textContent = currentTrack.title;
+        pmpTitle.classList.remove('pmp-swap');
+        void pmpTitle.offsetWidth;
+        pmpTitle.classList.add('pmp-swap');
+      }
+      if (pmpPlay && currentTrack) {
+        pmpPlay.textContent = isPlaying ? '⏸' : '▶';
+      }
+    }
+
+    window.__lumoMusicActive = Boolean(currentTrack && isPlaying);
+    if (currentTrack && isPlaying) {
+      window.__lumoMusicGraceUntil = Date.now() + 6000;
+    }
+
+    if (currentTrack && 'mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
+      try {
+        const key = currentTrack.title + '|' + currentTrack.artist + '|' + (currentTrack.artwork || '');
+        if (window.__lumoLastMsKey !== key) {
+          window.__lumoLastMsKey = key;
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: currentTrack.title || 'Lumo Music',
+            artist: currentTrack.artist || 'Lumo Music',
+            album: 'Lumo Music',
+            artwork: currentTrack.artwork ? [{ src: currentTrack.artwork, sizes: '512x512', type: 'image/jpeg' }] : []
+          });
+        }
+        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+      } catch (_) {}
     }
   }
 
@@ -617,6 +670,8 @@
   // === CONTROLE DE REPRODUÇÃO ===
   async function playTrack(track, newQueue = null, idxInQueue = -1) {
     if (!track) return;
+    window.__lumoMusicActive = true;
+    window.__lumoMusicGraceUntil = Date.now() + 9000;
     const reqId = ++playReqSeq;
 
     if (Array.isArray(newQueue) && newQueue.length) {
@@ -653,6 +708,23 @@
       renderHero();
       renderLibrary();
 
+      window.__lumoMusicActive = true;
+      window.__lumoMusicGraceUntil = Date.now() + 10000;
+      const plMeta = spPlaylists.find((x) => x.id === plId);
+      currentTrack = {
+        id: 'sp_pl_' + plId,
+        source: 'spotify',
+        uri: 'spotify:playlist:' + plId,
+        title: plName || plMeta?.name || 'Playlist Spotify',
+        artist: 'Conectando ao Spotify...',
+        artwork: plMeta?.images?.[0]?.url || '',
+        duration: 0
+      };
+      curTime = 0;
+      duration = 0;
+      isPlaying = true;
+      syncGlobalVisuals();
+      renderHero();
       const devId = await initSpDeviceIfNeeded();
       const token = await spGetValidToken();
       if (reqId !== playReqSeq || !currentTrack) return;

@@ -14,7 +14,7 @@
       (document.getElementById('lumo-face')?.classList.contains('music') ?? false);
     const validTitle =
       Boolean(title) &&
-      !/^(nada tocando|mídia|sem mídia|nenhuma música|nenhuma mídia|--)$/i.test(title);
+      !/^(nada tocando|mídia|sem mídia|nenhuma música|nenhuma mídia|controle de mídia|lumo|lumo desktop|lumo music|--)$/i.test(title);
     const validSub = /(tocando|pausado|ao vivo)/i.test(sub);
     return {
       ok: Boolean(playing || (validTitle && validSub)),
