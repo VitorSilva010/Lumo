@@ -210,6 +210,60 @@
       .card.span-2 { grid-column: span 1; }
       .nav-links { display: none; }
     }
+
+    /* === PLANOS v4 + TOGGLE MENSAL/ANUAL === */
+    .billing-wrap { display: flex; justify-content: center; margin: 22px 0 28px; }
+    .billing-toggle {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px;
+      border-radius: 999px; background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--border);
+    }
+    .billing-btn {
+      border: 1px solid transparent; background: transparent; color: var(--muted);
+      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+      transition: all 0.2s ease; font-family: inherit;
+    }
+    .billing-btn:hover { color: var(--text); }
+    .billing-btn.active {
+      background: linear-gradient(135deg, rgba(246, 185, 116, 0.2), rgba(246, 185, 116, 0.08));
+      border-color: var(--accent-glow); color: var(--accent);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    }
+    .save-pill {
+      font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      background: rgba(52, 211, 153, 0.16); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.34);
+    }
+    .pricing-grid.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: stretch; }
+    .plan-card {
+      position: relative; transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .plan-card:hover { transform: translateY(-4px); border-color: rgba(255, 255, 255, 0.18); }
+    .plan-card.pro:hover { border-color: var(--accent); box-shadow: 0 24px 56px rgba(0, 0, 0, 0.48), 0 0 28px rgba(246, 185, 116, 0.14); }
+    .plan-card.life {
+      background: linear-gradient(165deg, rgba(167, 139, 250, 0.1), rgba(15, 23, 42, 0.72) 60%, rgba(12, 17, 27, 0.94));
+      border-color: rgba(167, 139, 250, 0.32);
+    }
+    .plan-card.life:hover { border-color: rgba(167, 139, 250, 0.58); box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45); }
+    .plan-badge.life {
+      background: linear-gradient(135deg, #c4b5fd, #a78bfa); color: #160c2e;
+    }
+    .plan-sub { margin: -6px 0 2px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+    .price-alt { font-size: 12px; color: var(--muted); margin-top: -10px; }
+    .hero-store-note {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      margin-top: 14px; font-size: 12.5px; color: var(--muted);
+    }
+    .store-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+      border-radius: 999px; background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--border); color: var(--text); font-weight: 600;
+      text-decoration: none; transition: border-color 0.18s ease, background 0.18s ease;
+    }
+    .store-chip:hover { border-color: var(--accent-glow); background: rgba(246, 185, 116, 0.09); }
+    @media (max-width: 980px) {
+      .pricing-grid.three { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -218,7 +272,7 @@
       <a href="#" class="brand">
         <span class="brand-pill"><i></i><i></i></span>
         <span>Lumo</span>
-        <span class="ver-pill" id="nav-ver">v4.0.6</span>
+        <span class="ver-pill" id="nav-ver">v4.0.8</span>
       </a>
       <nav class="nav-links">
         <a href="#recursos">Recursos</a>
@@ -372,32 +426,67 @@
       <div class="container">
         <div class="sec-head">
           <div class="sec-kicker">Planos Transparentes</div>
-          <h2>Grátis pra usar, vitalício pra desbloquear tudo</h2>
-          <p class="sec-desc">Sem mensalidade escondida. Use o Lumo gratuitamente pelo tempo que quiser ou apoie o projeto uma única vez para liberar todos os recursos Pro para sempre.</p>
+          <h2>Comece grátis. Evolua do seu jeito.</h2>
+          <p class="sec-desc">Use a base completa do Lumo de graça para sempre, assine o Pro com IA e recursos de live inclusos ou garanta o Vitalício por pagamento único.</p>
         </div>
-        <div class="pricing-grid">
+
+        <div class="billing-wrap">
+          <div class="billing-toggle" role="tablist" aria-label="Periodicidade do Lumo Pro">
+            <button type="button" class="billing-btn active" data-bill="monthly">Mensal</button>
+            <button type="button" class="billing-btn" data-bill="yearly">Anual <span class="save-pill">-36%</span></button>
+          </div>
+        </div>
+
+        <div class="pricing-grid three">
+          <!-- GRÁTIS -->
           <div class="plan-card">
             <div class="plan-top"><strong style="font-size:18px;">Lumo Grátis</strong><span class="mini-tag">Para sempre</span></div>
-            <div class="price-row"><span class="price-val">R$ 0</span><span class="price-note">sem cadastro obrigatório</span></div>
+            <p class="plan-sub">Tudo o que você precisa no dia a dia, leve e sem cadastro obrigatório.</p>
+            <div class="price-row"><span class="price-val">R$ 0</span><span class="price-note">grátis de verdade</span></div>
             <ul class="check-list">
-              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Lumo Music completo (Spotify, YouTube, Audius, Rádios e Mixer Ambiente)</li>
-              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Lumo Ping com amigos, temas de conversa e Lumo Jam em tempo real</li>
-              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>IA Lumo integrada, Bandeja Mágica, Foco & PC, Kit Rápido e App Mobile</li>
-              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Skins Clássica e Sakura + 5 modos de ondas de áudio na cápsula</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Lumo Music completo (Spotify, YouTube, Audius, Rádios e Ambiente)</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Lumo Ping com amigos e Lumo Jam sincronizada em tempo real</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Bandeja Mágica, Bolso Nuvem, Foco & PC e Modo Mobile</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Modo Jogo Inteligente + Captura Invisível para lives e gravações</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Skins Clássica e Sakura + 5 modos de ondas de áudio</li>
             </ul>
             <a href="https://github.com/VitorSilva010/Lumo/releases/latest" id="free-dl" class="btn btn-lg" style="margin-top:auto;">Baixar Grátis</a>
           </div>
+
+          <!-- LUMO PRO (MENSAL / ANUAL) -->
           <div class="plan-card pro">
-            <div class="plan-top"><strong style="font-size:18px;">Lumo Pro</strong><span class="plan-badge">VITALÍCIO</span></div>
-            <div class="price-row"><span class="price-val">R$ 29</span><span class="price-note">pagamento único · sem assinatura</span></div>
+            <div class="plan-top"><strong style="font-size:18px;">Lumo Pro</strong><span class="plan-badge">MAIS POPULAR</span></div>
+            <p class="plan-sub">IA pronta pra usar sem configurar chaves, alertas de live e todos os extras.</p>
+            <div class="price-row">
+              <span class="price-val" id="pro-price-val">R$ 12,90</span>
+              <span class="price-note" id="pro-price-note">/mês · cancele quando quiser</span>
+            </div>
+            <div class="price-alt" id="pro-price-alt">Ou R$ 99/ano (equivale a R$ 8,25/mês)</div>
             <ul class="check-list">
-              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Tudo do plano Grátis + atualizações futuras incluídas</li>
-              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Skins exclusivas da cápsula (Obsidian Gold, Prisma Holo, Matrix CRT e Vaporwave)</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Tudo do Grátis + cota ampliada de IA inclusa na nuvem</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Alertas LivePix na cápsula + recursos para streamers e criadores</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Skins exclusivas (Obsidian Gold, Prisma Holo, Matrix CRT e Vaporwave)</li>
               <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Modo Karaokê na cápsula + Cor Dinâmica adaptada à capa da música</li>
-              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Perfis de IA (Dev, Estudos, Resumo Curto, Inglês) e maior cota diária</li>
-              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Histórico Inteligente de Clipboard (até 40 itens com busca e fixação)</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Perfis de IA (Dev, Estudos, Resumo, Inglês) e Histórico de 40 itens</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Suporte prioritário e acesso antecipado a novidades</li>
             </ul>
-            <a href="https://github.com/VitorSilva010/Lumo/releases/latest" class="btn btn-primary btn-lg" style="margin-top:auto;">Desbloquear Lumo Pro</a>
+            <a href="https://github.com/VitorSilva010/Lumo/releases/latest" class="btn btn-primary btn-lg" style="margin-top:auto;">Assinar Lumo Pro</a>
+          </div>
+
+          <!-- VITALÍCIO -->
+          <div class="plan-card life">
+            <div class="plan-top"><strong style="font-size:18px;">Lumo Vitalício</strong><span class="plan-badge life">PAGAMENTO ÚNICO</span></div>
+            <p class="plan-sub">Apoie o projeto uma única vez e desbloqueie o Lumo completo pra sempre.</p>
+            <div class="price-row"><span class="price-val">R$ 99</span><span class="price-note">pague uma vez · sem mensalidade</span></div>
+            <div class="price-alt">Use com sua própria chave de API para IA sem limites</div>
+            <ul class="check-list">
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Desbloqueio permanente de todas as skins, Karaokê e Cor Dinâmica</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Alertas LivePix, perfis de IA e Histórico Inteligente de Clipboard</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Modo Chave Própria (BYOK): conecte sua API de IA sem pagar assinatura</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Todas as atualizações do Lumo Desktop incluídas</li>
+              <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Selo de apoiador fundador da comunidade Lumo</li>
+            </ul>
+            <a href="https://github.com/VitorSilva010/Lumo/releases/latest" class="btn btn-lg" style="margin-top:auto; border-color: rgba(167, 139, 250, 0.45); color: #ddd6fe;">Garantir Vitalício</a>
           </div>
         </div>
       </div>
@@ -412,16 +501,24 @@
             <p>Não. Ele é compilado nativamente em Rust com Tauri e pausa animações automaticamente quando detecta jogos em tela cheia ou quando o Modo Economia está ativo.</p>
           </details>
           <details class="faq">
+            <summary>Qual a diferença entre o Lumo Pro e o Vitalício?</summary>
+            <p>No Lumo Pro (R$ 12,90/mês ou R$ 99/ano) a cota ampliada de IA já vem pronta na nuvem sem configurar nada. No Vitalício (R$ 99 único), você desbloqueia permanentemente todas as skins, Karaokê, Cor Dinâmica, LivePix e pode plugar sua própria chave de API sem pagar mensalidade.</p>
+          </details>
+          <details class="faq">
             <summary>Preciso fazer login para usar o Lumo Music?</summary>
             <p>Não é obrigatório. Você pode ouvir Audius, rádios e YouTube sem conta. Se assinar Spotify Premium ou YouTube Premium, conecta uma única vez para ouvir sem anúncios com suas playlists.</p>
+          </details>
+          <details class="faq">
+            <summary>Funciona no celular Android e iPhone?</summary>
+            <p>Sim! Você já pode abrir o Lumo Mobile direto no navegador (inclusive como app na tela inicial do iOS via Safari) e em breve lançaremos o APK oficial para Android direto por aqui.</p>
           </details>
           <details class="faq">
             <summary>Como funciona a Lumo Jam com amigos?</summary>
             <p>Adicione seu amigo pela Lumo Tag no Lumo Ping, dê play na música e clique no ícone da Jam. Quando ele aceitar o convite, o player sincroniza a faixa e o tempo automaticamente.</p>
           </details>
           <details class="faq">
-            <summary>Como recebo e ativo a chave do Lumo Pro?</summary>
-            <p>Após a confirmação do pagamento único, você recebe sua chave vitalícia e cola direto em Configurações → Plano dentro do Lumo Desktop para liberar todos os recursos na hora.</p>
+            <summary>Como recebo e ativo minha licença do Lumo?</summary>
+            <p>Após a confirmação, você recebe sua chave e cola direto em Configurações → Plano dentro do Lumo Desktop para liberar todos os recursos na hora.</p>
           </details>
         </div>
       </div>
@@ -432,17 +529,17 @@
     <div class="container foot-inner">
       <div class="brand" style="font-size:15px;">
         <span class="brand-pill" style="width:28px;height:18px;"><i></i><i></i></span>
-        <span>Lumo Desktop</span>
+        <span>Lumo Desktop · © 2026 Lumo Labs</span>
       </div>
       <div class="foot-links">
         <a href="./app/">Lumo Mobile</a>
-        <a href="./privacy.html">Privacidade</a>
+        <a href="https://apps.microsoft.com/detail/9NFBR3M9ZXBQ" target="_blank" rel="noopener">Microsoft Store</a>
+        <a href="./privacidade.html">Privacidade</a>
         <a href="./terms.html">Termos</a>
         <a href="https://github.com/VitorSilva010/Lumo/releases/latest" target="_blank" rel="noopener">Releases</a>
         <a href="https://github.com/VitorSilva010/Lumo" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
-    <div style="margin-top:8px;"><a href="./privacidade.html" style="color:#f6b974; text-decoration:none; font-size:12.5px; font-weight:600;">Política de Privacidade</a></div>
   </footer>
 
   <script>
@@ -540,6 +637,24 @@
         requestAnimationFrame(loop);
       }
       requestAnimationFrame(loop);
+    })();
+
+    (function initBillingToggle() {
+      const btns = document.querySelectorAll('.billing-btn[data-bill]');
+      const val = document.getElementById('pro-price-val');
+      const note = document.getElementById('pro-price-note');
+      const alt = document.getElementById('pro-price-alt');
+      if (!btns.length || !val || !note || !alt) return;
+
+      btns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const yearly = btn.dataset.bill === 'yearly';
+          btns.forEach((b) => b.classList.toggle('active', b === btn));
+          val.textContent = yearly ? 'R$ 99' : 'R$ 12,90';
+          note.textContent = yearly ? '/ano · economia de 36%' : '/mês · cancele quando quiser';
+          alt.textContent = yearly ? 'Equivale a apenas R$ 8,25/mês no plano anual' : 'Ou R$ 99/ano (equivale a R$ 8,25/mês)';
+        });
+      });
     })();
   </script>
 </body>
