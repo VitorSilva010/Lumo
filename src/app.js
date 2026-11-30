@@ -268,7 +268,17 @@ async function onBubbleClick() {
 }
 
 // === JANELA, PAINEL E NAVEGAÇÃO ===
-async function syncWindowMode(mode) { if (invoke) try { const anchor = window.uiPosition || localStorage.getItem('lumo_pos') || 'top-center'; await invoke('set_window_mode', { mode, anchor }); } catch (_) {} }
+async function syncWindowMode(mode) {
+  if (!invoke) return;
+  try {
+    const anchor = window.uiPosition || localStorage.getItem('lumo_pos') || 'top-center';
+    const wasBottom = document.body.classList.contains('pos-bottom');
+    const dir = await invoke('set_window_mode', { mode, anchor, wasBottom });
+    if (anchor === 'free' && (dir === 'up' || dir === 'down')) {
+      document.body.classList.toggle('pos-bottom', dir === 'up');
+    }
+  } catch (_) {}
+}
 
 function tryCollapseOnOutside(reasonTitle = '') {
   const tag = document.activeElement?.tagName;
@@ -1301,8 +1311,13 @@ pill.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY
 pill.addEventListener('pointermove', async e => {
   const r = pill.getBoundingClientRect();
   pill.style.setProperty('--tilt', (((e.clientX - r.left) / r.width - 0.5) * 8).toFixed(2) + 'deg');
-  if (e.buttons === 1 && !dragged && invoke && Math.hypot(e.clientX - downX, e.clientY - downY) > 10) {
-    dragged = true; setExpression('surprised'); await invoke('start_drag'); setTimeout(() => restoreIdleExpression(), 1000);
+  const _curAnchor = window.uiPosition || localStorage.getItem('lumo_pos') || 'top-center';
+  if (_curAnchor === 'free' && e.buttons === 1 && !dragged && invoke && Math.hypot(e.clientX - downX, e.clientY - downY) > 10) {
+    dragged = true;
+    setExpression('surprised');
+    await invoke('start_drag');
+    await syncWindowMode(isExpanded ? 'expanded' : 'pill');
+    setTimeout(() => restoreIdleExpression(), 900);
   }
 });
 pill.addEventListener('pointerleave', () => pill.style.setProperty('--tilt', '0deg'));

@@ -1,0 +1,241 @@
+/* === LUMO v4.1.1 — POLIMENTO GERAL DE DESIGN, FLUIDEZ E POSICIONAMENTO === */
+
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snap: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* Cursor inteligente na cápsula: só indica arraste no Modo Livre */
+body.pos-locked #lumo-pill { cursor: pointer !important; }
+body.pos-free #lumo-pill { cursor: grab !important; }
+body.pos-free #lumo-pill:active { cursor: grabbing !important; }
+
+/* Abertura/fechamento do painel mais leve e elástico (GPU-only) */
+#panel {
+  transform-origin: top center;
+  will-change: transform, opacity;
+  transition:
+    opacity 0.24s var(--ease-spring),
+    transform 0.28s var(--ease-spring),
+    border-color 0.25s ease !important;
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.56),
+    0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+}
+body.pos-bottom #panel {
+  transform-origin: bottom center;
+}
+#panel:not(.open) {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.972);
+}
+body.pos-bottom #panel:not(.open) {
+  transform: translateY(8px) scale(0.972);
+}
+#panel.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+#panel.closing {
+  opacity: 0 !important;
+  transform: translateY(-6px) scale(0.978) !important;
+  transition: opacity 0.16s ease, transform 0.18s ease !important;
+}
+body.pos-bottom #panel.closing {
+  transform: translateY(6px) scale(0.978) !important;
+}
+
+/* Transição suave ao trocar de tela */
+@keyframes lumoViewSlideIn {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.view.active {
+  animation: lumoViewSlideIn 0.22s var(--ease-spring) both;
+}
+
+/* Scrollbars minimalistas e consistentes em todo o app */
+#panel *::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+#panel *::-webkit-scrollbar-track {
+  background: transparent;
+}
+#panel *::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+#panel *::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+body.surface-light #panel *::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.16);
+}
+
+/* Barra superior limpa e micro-feedback nos ícones */
+.panel-head,
+.panel-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065) !important;
+}
+.icon-btn {
+  border-radius: 9px !important;
+  transition:
+    transform 0.14s var(--ease-spring),
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease !important;
+}
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--text) !important;
+}
+.icon-btn:active {
+  transform: scale(0.9) !important;
+}
+
+/* Cards e Hub Tiles com estética unificada (respirável e sem poluição) */
+.card {
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.072) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  transition: border-color 0.2s ease, background 0.2s ease !important;
+}
+.hub-tile {
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.032) !important;
+  border: 1px solid rgba(255, 255, 255, 0.075) !important;
+  transition:
+    transform 0.2s var(--ease-spring),
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.22s ease !important;
+}
+.hub-tile:hover {
+  transform: translateY(-1.5px) !important;
+  background: rgba(255, 255, 255, 0.058) !important;
+  border-color: color-mix(in srgb, var(--accent) 44%, rgba(255, 255, 255, 0.12)) !important;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.24), 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent) !important;
+}
+.hub-tile:active {
+  transform: scale(0.97) !important;
+}
+
+/* Botões e inputs coerentes em todas as telas */
+.btn-primary {
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  transition:
+    transform 0.15s var(--ease-spring),
+    filter 0.18s ease,
+    box-shadow 0.2s ease !important;
+}
+.btn-primary:hover {
+  filter: brightness(1.07);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 34%, transparent) !important;
+}
+.btn-primary:active { transform: scale(0.96) !important; }
+
+.btn-ghost {
+  border-radius: 9px !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  transition:
+    transform 0.14s var(--ease-spring),
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease !important;
+}
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.085) !important;
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent) !important;
+  color: var(--accent) !important;
+}
+.btn-ghost:active { transform: scale(0.95) !important; }
+
+#panel input[type="text"],
+#panel input[type="password"],
+#panel input[type="search"],
+#panel textarea,
+#panel select {
+  border-radius: 11px !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  background: rgba(255, 255, 255, 0.038) !important;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease !important;
+}
+#panel input[type="text"]:focus,
+#panel input[type="password"]:focus,
+#panel input[type="search"]:focus,
+#panel textarea:focus,
+#panel select:focus {
+  outline: none !important;
+  border-color: color-mix(in srgb, var(--accent) 68%, transparent) !important;
+  background: rgba(255, 255, 255, 0.055) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft) !important;
+}
+
+/* Lumo IA: bolhas mais limpas, legíveis e animadas */
+@keyframes msgPopIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+#chat-box {
+  gap: 9px !important;
+  padding: 6px 4px 8px 2px !important;
+}
+#chat-box .msg {
+  border-radius: 14px !important;
+  padding: 10px 12px !important;
+  line-height: 1.5 !important;
+  animation: msgPopIn 0.22s var(--ease-spring) both;
+}
+#chat-box .msg.user {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 11%, transparent)) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent) !important;
+  color: var(--text) !important;
+  border-bottom-right-radius: 5px !important;
+}
+#chat-box .msg.ai {
+  background: rgba(255, 255, 255, 0.036) !important;
+  border: 1px solid rgba(255, 255, 255, 0.075) !important;
+  border-bottom-left-radius: 5px !important;
+}
+#chat-box .msg .copy-mini {
+  opacity: 0.65;
+  margin-top: 6px;
+  font-size: 9.8px;
+  transition: opacity 0.16s ease, color 0.16s ease;
+}
+#chat-box .msg:hover .copy-mini {
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* Ajustes para Tema Claro */
+body.surface-light .card,
+body.surface-light .hub-tile,
+body.surface-light #chat-box .msg.ai {
+  background: rgba(15, 23, 42, 0.035) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+}
+body.surface-light .hub-tile:hover {
+  background: rgba(15, 23, 42, 0.065) !important;
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.09) !important;
+}
+body.surface-light .btn-ghost,
+body.surface-light #panel input[type="text"],
+body.surface-light #panel input[type="password"],
+body.surface-light #panel textarea,
+body.surface-light #panel select {
+  background: rgba(15, 23, 42, 0.04) !important;
+  border-color: rgba(15, 23, 42, 0.11) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #panel, .view.active, #chat-box .msg, .hub-tile {
+    animation: none !important;
+    transition: none !important;
+  }
+}

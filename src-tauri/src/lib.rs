@@ -93,22 +93,35 @@ fn set_window_mode(
     window: tauri::WebviewWindow,
     mode: String,
     anchor: Option<String>,
-) -> Result<(), String> {
+    was_bottom: Option<bool>,
+) -> Result<String, String> {
     if mode == "tray_hidden" {
         let _ = window.hide();
-        return Ok(());
+        return Ok("keep".to_string());
     }
     let _ = window.show();
 
-    let monitor_dims = window.primary_monitor().ok().flatten().map(|m| {
-        let scale = m.scale_factor();
-        (m.size().width as f64 / scale, m.size().height as f64 / scale)
-    });
+    let monitor_bounds = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten())
+        .map(|m| {
+            let scale = m.scale_factor();
+            let pos = m.position();
+            let size = m.size();
+            (
+                pos.x as f64 / scale,
+                pos.y as f64 / scale,
+                size.width as f64 / scale,
+                size.height as f64 / scale,
+            )
+        });
 
     let (w, h, force_top_right) = match mode.as_str() {
         "expanded" => {
-            let max_h = monitor_dims
-                .map(|(_, sh)| (sh - 64.0).min(650.0).max(460.0))
+            let max_h = monitor_bounds
+                .map(|(_, _, _, sh)| (sh - 68.0).min(650.0).max(460.0))
                 .unwrap_or(650.0);
             (452.0_f64, max_h, false)
         }
@@ -131,44 +144,68 @@ fn set_window_mode(
         .set_size(tauri::Size::Logical(tauri::LogicalSize::new(w, h)))
         .map_err(|e| e.to_string())?;
 
-    if let Some((screen_w, screen_h)) = monitor_dims {
-        let pos_key = if force_top_right {
-            "top-right"
-        } else if mode == "cinema" {
-            "top-center"
-        } else {
-            anchor.as_deref().unwrap_or("top-center")
-        };
+    let pos_key = if force_top_right {
+        "top-right"
+    } else if mode == "cinema" {
+        "top-center"
+    } else {
+        anchor.as_deref().unwrap_or("top-center")
+    };
+
+    let mut open_up = pos_key.starts_with("bottom-");
+
+    if let Some((mx, my, sw, sh)) = monitor_bounds {
+        let min_x = mx + 8.0;
+        let max_x = (mx + sw - w - 8.0).max(min_x);
+        let min_y = my + 8.0;
+        let max_y = (my + sh - h - 52.0).max(min_y);
 
         let (x, y) = match pos_key {
-            "top-left" => (12.0, 8.0),
-            "top-right" => ((screen_w - w - 12.0).max(0.0), 8.0),
-            "bottom-left" => (12.0, (screen_h - h - 56.0).max(8.0)),
-            "bottom-center" => (
-                ((screen_w - w) / 2.0).max(0.0),
-                (screen_h - h - 56.0).max(8.0),
-            ),
-            "bottom-right" => (
-                (screen_w - w - 12.0).max(0.0),
-                (screen_h - h - 56.0).max(8.0),
-            ),
+            "top-left" => (min_x + 4.0, min_y),
+            "top-right" => ((mx + sw - w - 12.0).clamp(min_x, max_x), min_y),
+            "bottom-left" => (min_x + 4.0, max_y),
+            "bottom-center" => ((mx + (sw - w) / 2.0).clamp(min_x, max_x), max_y),
+            "bottom-right" => ((mx + sw - w - 12.0).clamp(min_x, max_x), max_y),
             "free" => {
                 if let Some((px, py, pw, ph)) = prev_rect {
-                    let cx = px + pw / 2.0;
-                    let cy = py + ph / 2.0;
-                    let is_lower = cy > screen_h / 2.0;
-                    let nx = (cx - w / 2.0).clamp(8.0, (screen_w - w - 8.0).max(8.0));
-                    let ny = if is_lower {
-                        (py + ph - h).clamp(8.0, (screen_h - h - 52.0).max(8.0))
+                    let mid_y = my + (sh - 48.0) / 2.0;
+                    let was_expanded = ph > 260.0;
+                    let is_expanding = mode == "expanded" && !was_expanded;
+                    let is_collapsing = mode == "pill" && was_expanded;
+
+                    if is_collapsing {
+                        open_up = was_bottom.unwrap_or((py + ph / 2.0) > mid_y);
+                    } else if is_expanding {
+                        let pill_y = if was_bottom.unwrap_or(false) {
+                            py + ph - 44.0
+                        } else {
+                            py + 34.0
+                        };
+                        open_up = pill_y > mid_y;
+                    } else if was_expanded {
+                        open_up = was_bottom.unwrap_or((py + ph / 2.0) > mid_y);
                     } else {
-                        py.clamp(8.0, (screen_h - h - 52.0).max(8.0))
+                        open_up = (py + ph / 2.0) > mid_y;
+                    }
+
+                    let cx = px + pw / 2.0;
+                    let nx = (cx - w / 2.0).clamp(min_x, max_x);
+                    let ny = if is_expanding || is_collapsing {
+                        if open_up {
+                            (py + ph - h).clamp(min_y, max_y)
+                        } else {
+                            py.clamp(min_y, max_y)
+                        }
+                    } else {
+                        py.clamp(min_y, max_y)
                     };
                     (nx, ny)
                 } else {
-                    (((screen_w - w) / 2.0).max(0.0), 8.0)
+                    open_up = false;
+                    ((mx + (sw - w) / 2.0).clamp(min_x, max_x), min_y)
                 }
             }
-            _ => (((screen_w - w) / 2.0).max(0.0), 8.0),
+            _ => ((mx + (sw - w) / 2.0).clamp(min_x, max_x), min_y),
         };
 
         let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(
@@ -180,7 +217,7 @@ fn set_window_mode(
         let _ = window.set_focus();
     }
 
-    Ok(())
+    Ok(if open_up { "up" } else { "down" }.to_string())
 }
 
 #[tauri::command]

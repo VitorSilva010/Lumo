@@ -61,6 +61,8 @@ async function applyPosition(pos, feedback = false) {
   const next = valid.includes(pos) ? pos : 'top-center';
   window.uiPosition = next;
   localStorage.setItem('lumo_pos', next);
+  document.body.classList.toggle('pos-free', next === 'free');
+  document.body.classList.toggle('pos-locked', next !== 'free');
   if (next === 'free' && typeof syncFreePosDirection === 'function') {
     syncFreePosDirection();
   } else {

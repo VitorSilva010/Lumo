@@ -128,6 +128,7 @@
   // 3. No modo Posição Livre, ajusta automaticamente se abre para cima ou para baixo
   window.syncFreePosDirection = function () {
     if ((window.uiPosition || localStorage.getItem('lumo_pos')) !== 'free') return;
+    if (typeof isExpanded !== 'undefined' && isExpanded) return;
     const midY = (window.screenY || 0) + (window.outerHeight || 150) / 2;
     const halfScreen = (window.screen?.availHeight || 800) / 2;
     document.body.classList.toggle('pos-bottom', midY > halfScreen);
