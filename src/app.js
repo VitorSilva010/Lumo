@@ -954,7 +954,34 @@ async function convertImageToPdf(idx) {
 // === IA, VOZ, CONFIGURAÇÕES, TEMAS, AUTO-UPDATE & MOBILE SYNC ===
 async function saveGeminiKey(e) { e.preventDefault(); const inp = document.getElementById('api-key-input'); if (!inp.value.trim() || !invoke) return; try { await invoke('save_api_key', { provider: 'gemini', apiKey: inp.value.trim() }); inp.value = ''; playChirp(600, 860, 0.16); say('Chave própria salva no cofre!', 2600, true); } catch (err) { say('Erro ao salvar chave: ' + err, 3200, true); } }
 async function removeGeminiKey() { if (invoke) { await invoke('delete_api_key', { provider: 'gemini' }); say('Usando IA integrada.', 2200, true); } }
-function clearChat() { document.getElementById('chat-box').innerHTML = '<div class="msg ai">Conversa limpa! Como posso ajudar?</div>'; }
+const AI_HISTORY_KEY = 'lumo_ai_history_v1';
+let aiChatHistory = [];
+try {
+  const _savedHist = JSON.parse(localStorage.getItem(AI_HISTORY_KEY) || '[]');
+  if (Array.isArray(_savedHist)) {
+    aiChatHistory = _savedHist
+      .filter((m) => m && typeof m.text === 'string' && (m.role === 'user' || m.role === 'assistant'))
+      .slice(-16);
+  }
+} catch (_) { aiChatHistory = []; }
+
+function saveAiHistory() {
+  try { localStorage.setItem(AI_HISTORY_KEY, JSON.stringify(aiChatHistory.slice(-16))); } catch (_) {}
+}
+function pushAiHistory(role, text) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  aiChatHistory.push({ role: role === 'user' ? 'user' : 'assistant', text: clean.slice(0, 2000) });
+  if (aiChatHistory.length > 16) aiChatHistory = aiChatHistory.slice(-16);
+  saveAiHistory();
+}
+window.pushAiHistory = pushAiHistory;
+
+function clearChat() {
+  aiChatHistory = [];
+  try { localStorage.removeItem(AI_HISTORY_KEY); } catch (_) {}
+  document.getElementById('chat-box').innerHTML = '<div class="msg ai">Conversa limpa! Memória zerada — como posso ajudar?</div>';
+}
 function appendMsg(text, who) {
   const box = document.getElementById('chat-box'), div = document.createElement('div');
   div.className = 'msg ' + who; div.textContent = text;
@@ -965,9 +992,25 @@ function appendMsg(text, who) {
   }
   box.appendChild(div); box.scrollTop = box.scrollHeight;
 }
+
+// Restaura a conversa recente ao abrir o app para manter contexto visual e de memória
+(function hydrateSavedChat() {
+  if (!aiChatHistory.length) return;
+  const run = () => {
+    const box = document.getElementById('chat-box');
+    if (!box || box.dataset.hydrated) return;
+    box.dataset.hydrated = '1';
+    box.innerHTML = '';
+    aiChatHistory.slice(-12).forEach((m) => appendMsg(m.text, m.role === 'user' ? 'user' : 'ai'));
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+  else setTimeout(run, 0);
+})();
+
 async function sendPrompt(e) { e.preventDefault(); stopTypingLook(); const i = document.getElementById('ai-input'), p = i.value.trim(); if (!p) return; i.value = ''; await executePrompt(p); }
 async function executePrompt(prompt) {
   appendMsg(prompt, 'user');
+  const historySnapshot = aiChatHistory.slice(-14);
   const btn = document.getElementById('ai-send-btn'); btn.disabled = true; btn.textContent = '...';
   isThinking = true; document.getElementById('lumo-pill').classList.add('thinking'); setExpression('thinking');
   const box = document.getElementById('chat-box'), tb = document.createElement('div');
@@ -986,7 +1029,22 @@ async function executePrompt(prompt) {
         };
         if (_pMap[_pKey]) promptToSend = _pMap[_pKey] + prompt;
       }
-      const _botNick = (localStorage.getItem('lumo_bot_nickname') || '').trim(); const _finalPrompt = (_botNick && _botNick.toLowerCase() !== 'lumo') ? `[Contexto: o usuário te apelidou de "${_botNick}". Responda naturalmente usando esse apelido se ele te chamar assim.]\n${promptToSend}` : promptToSend; const reply = await invoke('ask_gemini', { prompt: _finalPrompt, userName: userName || null }); tb.remove(); appendMsg(reply, 'ai'); hopPill(); speakText(reply); }
+      const _botNick = (localStorage.getItem('lumo_bot_nickname') || '').trim();
+      const _finalPrompt = (_botNick && _botNick.toLowerCase() !== 'lumo')
+        ? `[Contexto: o usuário te apelidou de "${_botNick}". Responda naturalmente usando esse apelido se ele te chamar assim.]\n${promptToSend}`
+        : promptToSend;
+      const reply = await invoke('ask_gemini', {
+        prompt: _finalPrompt,
+        userName: userName || null,
+        history: historySnapshot
+      });
+      tb.remove();
+      appendMsg(reply, 'ai');
+      pushAiHistory('user', prompt);
+      pushAiHistory('assistant', reply);
+      hopPill();
+      speakText(reply);
+    }
     catch (err) { tb.remove(); appendMsg(String(err), 'ai'); }
   }
   isThinking = false; document.getElementById('lumo-pill').classList.remove('thinking'); restoreIdleExpression(); btn.disabled = false; btn.textContent = 'Enviar';
@@ -1109,7 +1167,7 @@ async function checkForUpdates(silent = true) {
       if (canAutoNow) await installRealUpdate(true, newVer, false);
       else if (autoInstallUpdates) pendingAutoUpdate = newVer;
     } else if (!silent) {
-      document.getElementById('update-cfg-status').textContent = 'Você já está na v4.0.6 (mais recente)!';
+      document.getElementById('update-cfg-status').textContent = `Você já está na v${window.__lumoAppVersion || '4.1.0'} (mais recente)!`;
     }
   } catch (err) {
     if (!silent) document.getElementById('update-cfg-status').textContent = 'Erro: ' + String(err).slice(0, 58);
@@ -1397,4 +1455,21 @@ setInterval(() => {
       }
     }, 3600);
   }, 450);
+})();
+
+// Versão dinâmica puxada direto do binário Tauri (Cargo.toml)
+(async function syncDynamicAppVersion() {
+  window.__lumoAppVersion = '4.1.0';
+  if (!invoke) return;
+  try {
+    const v = await invoke('get_app_version');
+    if (!v) return;
+    window.__lumoAppVersion = String(v).trim();
+    const planEl = document.getElementById('cfg-plan-ver');
+    if (planEl) planEl.textContent = 'Plano · Lumo v' + window.__lumoAppVersion;
+    const updEl = document.getElementById('update-cfg-status');
+    if (updEl && /Versão atual:/i.test(updEl.textContent || '')) {
+      updEl.textContent = 'Versão atual: v' + window.__lumoAppVersion;
+    }
+  } catch (_) {}
 })();

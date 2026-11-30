@@ -1010,12 +1010,38 @@ async fn open_youtube_login(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(serde::Deserialize, serde::Serialize, Clone)]
+struct AiChatTurn {
+    role: String,
+    text: String,
+}
+
 #[tauri::command]
-async fn ask_gemini(prompt: String, user_name: Option<String>) -> Result<String, String> {
+fn get_app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+#[tauri::command]
+async fn ask_gemini(
+    prompt: String,
+    user_name: Option<String>,
+    history: Option<Vec<AiChatTurn>>,
+) -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(24))
         .build()
         .unwrap_or_else(|_| reqwest::Client::new());
+
+    let turns: Vec<AiChatTurn> = history
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|t| !t.text.trim().is_empty())
+        .collect();
+    let recent: &[AiChatTurn] = if turns.len() > 16 {
+        &turns[turns.len() - 16..]
+    } else {
+        &turns[..]
+    };
 
     let personal_key = Entry::new("lumo-assistant", "gemini")
         .ok()
@@ -1032,11 +1058,30 @@ async fn ask_gemini(prompt: String, user_name: Option<String>) -> Result<String,
             Some(n) if !n.trim().is_empty() => format!(" O usuário se chama {}. Use o nome dele apenas quando soar natural.", n.trim()),
             _ => String::new(),
         };
+
+        let mut contents: Vec<serde_json::Value> = Vec::new();
+        for t in recent {
+            let role = if t.role == "assistant" || t.role == "model" || t.role == "ai" {
+                "model"
+            } else {
+                "user"
+            };
+            let clipped: String = t.text.chars().take(1200).collect();
+            contents.push(serde_json::json!({
+                "role": role,
+                "parts": [{ "text": clipped }]
+            }));
+        }
+        contents.push(serde_json::json!({
+            "role": "user",
+            "parts": [{ "text": prompt }]
+        }));
+
         let body = serde_json::json!({
             "systemInstruction": {
-                "parts": [{ "text": format!("Você é o Lumo, um assistente de desktop leve, direto e amigável criado por Vitor Silva.{} Responda em português do Brasil claro e natural, sem se reapresentar em toda mensagem e sem emojis desnecessários.", name_ctx) }]
+                "parts": [{ "text": format!("Você é o Lumo, um assistente de desktop leve, direto e amigável criado por Vitor Silva.{} Responda em português do Brasil claro e natural, mantendo continuidade com o histórico da conversa sem se reapresentar em toda mensagem e sem emojis desnecessários.", name_ctx) }]
             },
-            "contents": [{ "parts": [{ "text": prompt }] }],
+            "contents": contents,
             "tools": [{ "google_search": {} }],
             "generationConfig": { "maxOutputTokens": 900, "thinkingConfig": { "thinkingBudget": 0 } }
         });
@@ -1055,12 +1100,50 @@ async fn ask_gemini(prompt: String, user_name: Option<String>) -> Result<String,
         return Err("Chave API própria inválida ou sem cota no Google AI Studio.".to_string());
     }
 
+    let worker_prompt = if recent.is_empty() {
+        prompt.clone()
+    } else {
+        let mut lines: Vec<String> = Vec::new();
+        let mut budget: usize = 5200;
+        for t in recent.iter().rev() {
+            let who = if t.role == "assistant" || t.role == "model" || t.role == "ai" {
+                "Lumo"
+            } else {
+                "Usuário"
+            };
+            let clipped: String = t.text.trim().chars().take(800).collect();
+            let entry = format!("{}: {}", who, clipped);
+            let len = entry.chars().count();
+            if len > budget {
+                break;
+            }
+            budget = budget.saturating_sub(len + 1);
+            lines.push(entry);
+        }
+        lines.reverse();
+        if lines.is_empty() {
+            prompt.clone()
+        } else {
+            format!(
+                "[Histórico recente desta conversa — use como memória contínua mesmo que o modelo tenha mudado e responda apenas à última mensagem sem repetir saudações]
+{}
+---
+Última mensagem do usuário:
+{}",
+                lines.join("
+"),
+                prompt
+            )
+        }
+    };
+
     let res = client
         .post("https://lumo-ai.sivavieiravitor.workers.dev/")
         .header("X-Lumo-Client", "lumo-desktop-v1")
         .json(&serde_json::json!({
-            "prompt": prompt,
-            "userName": user_name
+            "prompt": worker_prompt,
+            "userName": user_name,
+            "history": recent
         }))
         .send()
         .await
@@ -1531,6 +1614,7 @@ pub fn run() {
             save_session_token,
             get_session_token,
             clear_session_token,
+            get_app_version,
             ask_gemini
         ])
         .run(tauri::generate_context!())

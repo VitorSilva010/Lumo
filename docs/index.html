@@ -470,7 +470,7 @@
               <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Perfis de IA (Dev, Estudos, Resumo, Inglês) e Histórico de 40 itens</li>
               <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Suporte prioritário e acesso antecipado a novidades</li>
             </ul>
-            <a href="https://github.com/VitorSilva010/Lumo/releases/latest" class="btn btn-primary btn-lg" style="margin-top:auto;">Assinar Lumo Pro</a>
+            <a href="https://github.com/VitorSilva010/Lumo/releases/latest" id="pro-buy-btn" class="btn btn-primary btn-lg" style="margin-top:auto;" target="_blank" rel="noopener">Assinar Lumo Pro</a>
           </div>
 
           <!-- VITALÍCIO -->
@@ -486,7 +486,7 @@
               <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Todas as atualizações do Lumo Desktop incluídas</li>
               <li><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Selo de apoiador fundador da comunidade Lumo</li>
             </ul>
-            <a href="https://github.com/VitorSilva010/Lumo/releases/latest" class="btn btn-lg" style="margin-top:auto; border-color: rgba(167, 139, 250, 0.45); color: #ddd6fe;">Garantir Vitalício</a>
+            <a href="https://github.com/VitorSilva010/Lumo/releases/latest" id="vital-buy-btn" class="btn btn-lg" style="margin-top:auto; border-color: rgba(167, 139, 250, 0.45); color: #ddd6fe;" target="_blank" rel="noopener">Garantir Vitalício</a>
           </div>
         </div>
       </div>
@@ -640,10 +640,19 @@
     })();
 
     (function initBillingToggle() {
+      const PLAN_LINKS = {
+        monthly: 'https://github.com/VitorSilva010/Lumo/releases/latest',
+        yearly:  'https://github.com/VitorSilva010/Lumo/releases/latest',
+        lifetime:'https://github.com/VitorSilva010/Lumo/releases/latest'
+      };
       const btns = document.querySelectorAll('.billing-btn[data-bill]');
       const val = document.getElementById('pro-price-val');
       const note = document.getElementById('pro-price-note');
       const alt = document.getElementById('pro-price-alt');
+      const proBtn = document.getElementById('pro-buy-btn');
+      const vitalBtn = document.getElementById('vital-buy-btn');
+      if (proBtn) proBtn.href = PLAN_LINKS.monthly;
+      if (vitalBtn) vitalBtn.href = PLAN_LINKS.lifetime;
       if (!btns.length || !val || !note || !alt) return;
 
       btns.forEach((btn) => {
@@ -653,6 +662,7 @@
           val.textContent = yearly ? 'R$ 99' : 'R$ 12,90';
           note.textContent = yearly ? '/ano · economia de 36%' : '/mês · cancele quando quiser';
           alt.textContent = yearly ? 'Equivale a apenas R$ 8,25/mês no plano anual' : 'Ou R$ 99/ano (equivale a R$ 8,25/mês)';
+          if (proBtn) proBtn.href = yearly ? PLAN_LINKS.yearly : PLAN_LINKS.monthly;
         });
       });
     })();
