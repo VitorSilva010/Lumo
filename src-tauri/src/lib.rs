@@ -970,6 +970,238 @@ fn apply_stream_layout(app: &tauri::AppHandle, total_w: f64, total_h: f64) {
     }
 }
 
+
+#[derive(serde::Serialize)]
+struct AgentFileItem {
+    name: String,
+    path: String,
+    is_dir: bool,
+    size_bytes: u64,
+}
+
+#[tauri::command]
+fn agent_launch_app(target: String) -> Result<String, String> {
+    let raw = target.trim().to_lowercase();
+    if raw.is_empty() {
+        return Err("Informe qual aplicativo abrir.".to_string());
+    }
+    if raw.starts_with("https://") || raw.starts_with("http://") {
+        open_url_os(target.trim())?;
+        return Ok(format!("Link aberto: {}", target.trim()));
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let profile = std::env::var("USERPROFILE").unwrap_or_default();
+
+        let (label, cmd_arg): (&str, String) = match raw.as_str() {
+            "notepad" | "bloco de notas" => ("Bloco de Notas", "notepad.exe".into()),
+            "calc" | "calculadora" => ("Calculadora", "calc.exe".into()),
+            "explorer" | "arquivos" | "explorador" => ("Explorador de Arquivos", "explorer.exe".into()),
+            "downloads" => ("Pasta Downloads", format!("{}\\Downloads", profile)),
+            "documents" | "documentos" => ("Pasta Documentos", format!("{}\\Documents", profile)),
+            "desktop" | "area de trabalho" | "área de trabalho" => ("Área de Trabalho", format!("{}\\Desktop", profile)),
+            "pictures" | "imagens" => ("Pasta Imagens", format!("{}\\Pictures", profile)),
+            "settings" | "configuracoes" | "configurações" => ("Configurações do Windows", "ms-settings:".into()),
+            "cmd" | "terminal" => ("Prompt de Comando", "cmd.exe".into()),
+            "powershell" => ("PowerShell", "powershell.exe".into()),
+            "chrome" | "google chrome" => ("Google Chrome", "chrome".into()),
+            "edge" | "microsoft edge" => ("Microsoft Edge", "msedge".into()),
+            "spotify" => ("Spotify", "spotify:".into()),
+            "discord" => ("Discord", "discord:".into()),
+            "steam" => ("Steam", "steam://open/main".into()),
+            "vscode" | "vs code" | "code" => ("VS Code", "code".into()),
+            "whatsapp" => ("WhatsApp", "whatsapp:".into()),
+            "paint" => ("Paint", "mspaint.exe".into()),
+            "taskmgr" | "gerenciador de tarefas" => ("Gerenciador de Tarefas", "taskmgr.exe".into()),
+            _ => return Err(format!("Aplicativo '{}' não está na lista segura do agente.", target.trim())),
+        };
+
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &cmd_arg])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("Falha ao abrir {}: {}", label, e))?;
+        return Ok(format!("{} aberto!", label));
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("Comandos de sistema do agente estão disponíveis no Windows.".to_string())
+    }
+}
+
+#[tauri::command]
+fn agent_pc_action(action: String) -> Result<String, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+        match action.trim().to_lowercase().as_str() {
+            "lock_screen" => {
+                std::process::Command::new("rundll32.exe")
+                    .args(["user32.dll,LockWorkStation"])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn()
+                    .map_err(|e| format!("Falha ao bloquear tela: {}", e))?;
+                Ok("Tela bloqueada.".to_string())
+            }
+            "volume_up" | "volume_down" | "volume_mute" => {
+                let key_code = match action.trim().to_lowercase().as_str() {
+                    "volume_up" => 175,
+                    "volume_down" => 174,
+                    _ => 173,
+                };
+                let repeats = if key_code == 173 { 1 } else { 4 };
+                let ps = format!(
+                    "$w=New-Object -ComObject WScript.Shell; 1..{} | ForEach-Object {{ $w.SendKeys([char]{}) }}",
+                    repeats, key_code
+                );
+                std::process::Command::new("powershell")
+                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .status()
+                    .map_err(|e| format!("Falha ao ajustar volume: {}", e))?;
+                Ok(match key_code {
+                    175 => "Volume aumentado.".to_string(),
+                    174 => "Volume reduzido.".to_string(),
+                    _ => "Mudo alternado.".to_string(),
+                })
+            }
+            "screenshot" => {
+                let profile = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".to_string());
+                let dir = std::path::PathBuf::from(&profile).join("Pictures").join("Lumo-Prints");
+                let _ = std::fs::create_dir_all(&dir);
+                let ts = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                let out_file = dir.join(format!("lumo-print-{}.png", ts));
+                let out_str = out_file.to_string_lossy().replace(''', "''");
+                let ps = format!(
+                    "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;                      $b=[System.Windows.Forms.SystemInformation]::VirtualScreen;                      $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height;                      $g=[System.Drawing.Graphics]::FromImage($bmp);                      $g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size);                      $bmp.Save('{}',[System.Drawing.Imaging.ImageFormat]::Png);                      $g.Dispose(); $bmp.Dispose();",
+                    out_str
+                );
+                let st = std::process::Command::new("powershell")
+                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .status()
+                    .map_err(|e| format!("Falha ao capturar tela: {}", e))?;
+                if st.success() {
+                    Ok(out_file.to_string_lossy().to_string())
+                } else {
+                    Err("Não foi possível salvar a captura de tela.".to_string())
+                }
+            }
+            "system_stats" => {
+                let ps = "$os=Get-CimInstance Win32_OperatingSystem;                     $cpu=(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average;                     $disk=Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'";                     $totRam=[math]::Round($os.TotalVisibleMemorySize/1MB,1);                     $freeRam=[math]::Round($os.FreePhysicalMemory/1MB,1);                     $usedRam=[math]::Round($totRam-$freeRam,1);                     $freeDisk=[math]::Round($disk.FreeSpace/1GB,1);                     $totDisk=[math]::Round($disk.Size/1GB,1);                     @{cpu=[int]$cpu;ram_used_gb=$usedRam;ram_total_gb=$totRam;disk_free_gb=$freeDisk;disk_total_gb=$totDisk} | ConvertTo-Json -Compress";
+                let out = std::process::Command::new("powershell")
+                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", ps])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .output()
+                    .map_err(|e| format!("Falha ao ler stats do PC: {}", e))?;
+                let txt = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if txt.starts_with('{') {
+                    Ok(txt)
+                } else {
+                    Err("Sem resposta dos sensores do PC.".to_string())
+                }
+            }
+            _ => Err(format!("Ação '{}' não suportada.", action)),
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = action;
+        Err("Ações de sistema do agente estão disponíveis no Windows.".to_string())
+    }
+}
+
+#[tauri::command]
+fn agent_list_files(folder: String, query: Option<String>) -> Result<Vec<AgentFileItem>, String> {
+    let profile = std::env::var("USERPROFILE").map_err(|_| "Pasta do usuário indisponível.".to_string())?;
+    let sub = match folder.trim().to_lowercase().as_str() {
+        "documents" | "documentos" => "Documents",
+        "desktop" | "area de trabalho" | "área de trabalho" => "Desktop",
+        "pictures" | "imagens" => "Pictures",
+        _ => "Downloads",
+    };
+    let dir = std::path::PathBuf::from(profile).join(sub);
+    let q = query.unwrap_or_default().trim().to_lowercase();
+    let entries = std::fs::read_dir(&dir).map_err(|e| format!("Não consegui ler {}: {}", sub, e))?;
+
+    let mut list: Vec<(std::time::SystemTime, AgentFileItem)> = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') || name.eq_ignore_ascii_case("desktop.ini") {
+            continue;
+        }
+        if !q.is_empty() && !name.to_lowercase().contains(&q) {
+            continue;
+        }
+        let meta = match entry.metadata() {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        let mtime = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+        list.push((
+            mtime,
+            AgentFileItem {
+                name,
+                path: entry.path().to_string_lossy().to_string(),
+                is_dir: meta.is_dir(),
+                size_bytes: if meta.is_dir() { 0 } else { meta.len() },
+            },
+        ));
+    }
+    list.sort_by(|a, b| b.0.cmp(&a.0));
+    Ok(list.into_iter().take(12).map(|x| x.1).collect())
+}
+
+#[tauri::command]
+fn agent_move_to_trash(path: String) -> Result<String, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let profile = std::env::var("USERPROFILE").map_err(|_| "Perfil indisponível.".to_string())?;
+        let base = std::fs::canonicalize(&profile).map_err(|e| e.to_string())?;
+        let target = std::fs::canonicalize(path.trim()).map_err(|_| "Arquivo não encontrado.".to_string())?;
+        if !target.starts_with(&base) {
+            return Err("Por segurança, o Lumo só move arquivos da sua pasta pessoal para a Lixeira.".to_string());
+        }
+        let clean = target.to_string_lossy().trim_start_matches("\\?\").replace(''', "''");
+        let ps = if target.is_dir() {
+            format!(
+                "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('{}','OnlyErrorDialogs','SendToRecycleBin')",
+                clean
+            )
+        } else {
+            format!(
+                "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('{}','OnlyErrorDialogs','SendToRecycleBin')",
+                clean
+            )
+        };
+        let st = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .map_err(|e| format!("Falha ao mover para a Lixeira: {}", e))?;
+        if st.success() {
+            Ok("Movido para a Lixeira com sucesso.".to_string())
+        } else {
+            Err("Não foi possível enviar o item para a Lixeira.".to_string())
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = path;
+        Err("Lixeira disponível apenas no Windows.".to_string())
+    }
+}
+
 #[tauri::command]
 async fn open_lumo_stream_window(
     app: tauri::AppHandle,
@@ -1821,6 +2053,10 @@ pub fn run() {
             navigate_lumo_stream,
             toggle_stream_sidebar,
             close_lumo_stream_window,
+            agent_launch_app,
+            agent_pc_action,
+            agent_list_files,
+            agent_move_to_trash,
             save_session_token,
             get_session_token,
             clear_session_token,

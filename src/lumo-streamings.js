@@ -74,9 +74,10 @@
       </div>
     `;
 
-    const firstCard = container.querySelector('.card, .lv-card, .subtabs');
-    if (firstCard) container.insertBefore(card, firstCard);
-    else container.prepend(card);
+    const shell = container.querySelector('.lv-shell') || container;
+    const firstCard = shell.querySelector('.card, .lv-card, .subtabs');
+    if (firstCard && firstCard.parentNode) firstCard.parentNode.insertBefore(card, firstCard);
+    else shell.prepend(card);
 
     card.querySelector('#lv-start-collapsed')?.addEventListener('change', (ev) => {
       localStorage.setItem('lumo_stream_start_collapsed', ev.target.checked ? '1' : '0');
@@ -90,11 +91,8 @@
     return true;
   }
 
-  if (!mountShelf()) {
-    const obs = new MutationObserver(() => {
-      if (mountShelf()) obs.disconnect();
-    });
-    obs.observe(document.body, { childList: true, subtree: true });
-    setTimeout(() => obs.disconnect(), 12000);
-  }
+  mountShelf();
+  const obs = new MutationObserver(() => { mountShelf(); });
+  obs.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('click', () => setTimeout(mountShelf, 80));
 })();

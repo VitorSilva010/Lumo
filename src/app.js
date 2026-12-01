@@ -1043,17 +1043,24 @@ async function executePrompt(prompt) {
       const _finalPrompt = (_botNick && _botNick.toLowerCase() !== 'lumo')
         ? `[Contexto: o usuário te apelidou de "${_botNick}". Responda naturalmente usando esse apelido se ele te chamar assim.]\n${promptToSend}`
         : promptToSend;
-      const reply = await invoke('ask_gemini', {
-        prompt: _finalPrompt,
+      const _agentPrompt = window.LumoAgent?.enrichPrompt
+        ? window.LumoAgent.enrichPrompt(_finalPrompt, prompt)
+        : _finalPrompt;
+      const rawReply = await invoke('ask_gemini', {
+        prompt: _agentPrompt,
         userName: userName || null,
         history: historySnapshot
       });
       tb.remove();
-      appendMsg(reply, 'ai');
+      const _proc = window.LumoAgent?.processReply
+        ? await window.LumoAgent.processReply(rawReply, prompt)
+        : { text: rawReply, runWidgets: null };
+      appendMsg(_proc.text, 'ai');
+      if (typeof _proc.runWidgets === 'function') await _proc.runWidgets();
       pushAiHistory('user', prompt);
-      pushAiHistory('assistant', reply);
+      pushAiHistory('assistant', _proc.text);
       hopPill();
-      speakText(reply);
+      speakText(_proc.text);
     }
     catch (err) { tb.remove(); appendMsg(String(err), 'ai'); }
   }
