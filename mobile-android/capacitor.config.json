@@ -1,0 +1,13 @@
+{
+  "appId": "com.lumolabs.mobile",
+  "appName": "Lumo Mobile",
+  "webDir": "www",
+  "backgroundColor": "#0b0c12",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0b0c12",
+    "allowMixedContent": false
+  }
+}

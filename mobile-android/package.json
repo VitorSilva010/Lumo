@@ -1,0 +1,14 @@
+{
+  "name": "lumo-mobile-android",
+  "version": "4.1.1",
+  "private": true,
+  "description": "Lumo Mobile Android wrapper via Capacitor",
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^6.1.2"
+  }
+}

@@ -1,0 +1,146 @@
+name: Build Lumo Mobile (Android APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/app/**'
+      - 'mobile-android/**'
+      - '.github/workflows/build-android.yml'
+      - 'src-tauri/tauri.conf.json'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ler versao do Lumo
+        run: |
+          VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          CODE=$(node -e "const [a=4,b=0,c=0]=process.argv[1].split('.').map(Number); console.log(a*10000+b*100+c);" "$VER")
+          echo "APP_VERSION=$VER" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "Compilando Lumo Mobile v$VER (versionCode=$CODE)"
+
+      - name: Preparar Capacitor e copiar docs/app
+        working-directory: mobile-android
+        run: |
+          mkdir -p www assets
+          cp -r ../docs/app/* www/
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Gerar icones nativos e splash a partir do icon.svg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin imagemagick
+          rsvg-convert -w 1024 -h 1024 docs/app/icon.svg -o mobile-android/assets/icon-only.png
+          cp mobile-android/assets/icon-only.png mobile-android/assets/icon-foreground.png
+          cp mobile-android/assets/icon-only.png mobile-android/assets/logo.png
+          convert -size 1024x1024 xc:"#090a0f" mobile-android/assets/icon-background.png
+          cd mobile-android
+          npx @capacitor/assets generate --android \
+            --iconBackgroundColor '#090a0f' \
+            --iconBackgroundColorDark '#090a0f' \
+            --splashBackgroundColor '#090a0f' \
+            --splashBackgroundColorDark '#090a0f'
+
+      - name: Configurar versao e barra escura no Android
+        working-directory: mobile-android
+        run: |
+          node -e '
+            const fs = require("fs");
+            const ver = process.env.APP_VERSION;
+            const code = process.env.APP_VERSION_CODE;
+
+            const gradlePath = "android/app/build.gradle";
+            let g = fs.readFileSync(gradlePath, "utf8");
+            g = g.replace(/versionCode\s+\d+/, `versionCode ${code}`);
+            g = g.replace(/versionName\s+"[^"]+"/, `versionName "${ver}"`);
+            fs.writeFileSync(gradlePath, g);
+
+            const stylesPath = "android/app/src/main/res/values/styles.xml";
+            let s = fs.readFileSync(stylesPath, "utf8");
+            if (!s.includes("android:statusBarColor")) {
+              s = s.replace(
+                "</style>",
+                `    <item name="android:statusBarColor">#0b0c12</item>\n        <item name="android:navigationBarColor">#0b0c12</item>\n        <item name="android:windowLightStatusBar">false</item>\n    </style>`
+              );
+              fs.writeFileSync(stylesPath, s);
+            }
+          '
+
+      - name: Compilar e assinar APK Release
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd mobile-android/android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+          UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS=$(ls -d "$SDK_DIR/build-tools/"* | sort -V | tail -n 1)
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+            ALIAS="${ANDROID_KEY_ALIAS:-lumo}"
+            SPASS="$ANDROID_STORE_PASSWORD"
+            KPASS="${ANDROID_KEY_PASSWORD:-$ANDROID_STORE_PASSWORD}"
+          else
+            ALIAS="lumo-release"
+            SPASS="lumo2026pass"
+            KPASS="lumo2026pass"
+            keytool -genkey -v -keystore release.keystore \
+              -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$SPASS" -keypass "$KPASS" \
+              -dname "CN=Lumo Labs, O=Lumo, L=Votuporanga, ST=SP, C=BR"
+          fi
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED" app-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias "$ALIAS" \
+            --ks-pass "pass:$SPASS" \
+            --key-pass "pass:$KPASS" \
+            --out "$GITHUB_WORKSPACE/Lumo-Mobile.apk" \
+            app-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify "$GITHUB_WORKSPACE/Lumo-Mobile.apk"
+          cp "$GITHUB_WORKSPACE/Lumo-Mobile.apk" "$GITHUB_WORKSPACE/Lumo-Mobile-v${APP_VERSION}.apk"
+
+      - name: Anexar APK na Release oficial do GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}
+          name: Lumo v${{ env.APP_VERSION }}
+          draft: false
+          prerelease: false
+          files: |
+            Lumo-Mobile.apk
+            Lumo-Mobile-v${{ env.APP_VERSION }}.apk
+
+      - name: Disponibilizar APK em Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lumo-Mobile-Android-APK
+          path: |
+            Lumo-Mobile.apk
+            Lumo-Mobile-v${{ env.APP_VERSION }}.apk

@@ -2087,7 +2087,7 @@
         if (document.visibilityState === 'visible') { pollSync(); sendFriendsHeartbeat(); pollFriends(); pollPing(); }
       });
 
-      if ('serviceWorker' in navigator) {
+      if ('serviceWorker' in navigator && !window.Capacitor) {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
     })();
