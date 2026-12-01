@@ -644,57 +644,89 @@
     .m-jam-title { font-size: 12.5px; font-weight: 700; }
     .m-jam-sub { font-size: 10.5px; color: var(--muted, #94a3b8); }
   </style>
+  <link rel="stylesheet" href="./mobile-v42.css" />
 </head>
 <body class="surface-obsidian">
   <div class="app-shell">
-    <header>
-      <div class="brand">
-        <div class="mini-pill" id="m-face">
-          <div class="m-eye"></div>
-          <div class="m-eye"></div>
-        </div>
-        <div>
-          <div class="brand-title">Lumo Mobile</div>
-          <div class="brand-sub">v2.9 · PC, Amigos & Bolso</div>
-        </div>
+    <header class="lumo-topbar">
+      <div class="top-left">
+        <button type="button" class="pair-chip" onclick="switchTab('cfg')">
+          <span class="pair-dot" id="pair-dot"></span>
+          <span id="pair-status">Sem PC</span>
+        </button>
       </div>
-      <button type="button" class="pair-chip" onclick="switchTab('cfg')">
-        <span class="pair-dot" id="pair-dot"></span>
-        <span id="pair-status">Sem PC</span>
-      </button>
+
+      <div class="lumo-island" id="lumo-island" title="Toque para falar ou toque duplo para carinho">
+        <div class="mini-pill island-face" id="m-face">
+          <div class="m-eye"></div>
+          <div class="m-eye"></div>
+        </div>
+        <div class="island-eq" id="m-eq" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+
+      <div class="top-right">
+        <button type="button" class="top-icon-btn" id="top-cfg-btn" onclick="switchTab('cfg')" aria-label="Ajustes">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
     </header>
+    <div id="lumo-speech" role="status" aria-live="polite"></div>
 
     <main>
-      <!-- === ABA 1: CONTROLE DO PC === -->
-      <section class="tab active" id="tab-pc">
-        <div class="card">
-          <div class="card-title"><span>Mídia & Energia do PC</span></div>
-          <div class="grid-3">
-            <button type="button" class="btn" onclick="sendCmd('media','prev')">⏮ Ant.</button>
-            <button type="button" class="btn primary" onclick="sendCmd('media','play_pause')">⏯ Play</button>
-            <button type="button" class="btn" onclick="sendCmd('media','next')">⏭ Próx.</button>
+      <!-- === ABA 0: RESUMO (HUB PRINCIPAL) === -->
+      <section class="tab active" id="tab-resumo">
+        <div class="resumo-hero">
+          <div style="min-width:0;">
+            <div class="resumo-greet" id="resumo-greet">Olá!</div>
+            <div class="resumo-sub" id="resumo-sub">Lumo Mobile v4.2</div>
           </div>
-          <div class="grid-3">
-            <button type="button" class="btn sm" onclick="sendCmd('keep_awake','toggle')">Café</button>
-            <button type="button" class="btn sm" onclick="sendCmd('sleep_pc', 30)">30 min</button>
-            <button type="button" class="btn sm" onclick="sendCmd('cancel_sleep', 1)"> Cancelar</button>
+          <div class="resumo-clock" id="resumo-clock">--:--</div>
+        </div>
+
+        <div class="mini-media-strip">
+          <div class="mini-media-info">
+            <div class="mini-media-title">Controle Rápido do PC</div>
+            <div class="mini-media-sub">Mídia e energia à distância</div>
+          </div>
+          <div class="mini-media-btns">
+            <button type="button" class="mm-btn" onclick="sendCmd('media','prev')" title="Anterior">⏮</button>
+            <button type="button" class="mm-btn play" onclick="sendCmd('media','play_pause')" title="Play/Pause">⏯</button>
+            <button type="button" class="mm-btn" onclick="sendCmd('media','next')" title="Próxima">⏭</button>
+            <button type="button" class="mm-btn" onclick="sendCmd('keep_awake','toggle')" title="Manter PC acordado">☕</button>
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-title"><span>Ctrl+C & Links Rápidos</span></div>
-          <div class="pc-clip-box" id="pc-clip-wrap">
-            <div style="min-width:0; flex:1;">
-              <div style="font-size:10px; color:var(--accent); font-weight:700;">Do seu PC:</div>
-              <div id="pc-clip-text" style="font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
-            </div>
-            <button type="button" class="btn sm primary" onclick="copyPcClip()">Copiar</button>
-          </div>
-          <input type="text" id="clip-input" placeholder="Cole texto ou link para mandar ao PC..." />
-          <div class="grid-2">
-            <button type="button" class="btn" onclick="sendTextToPc(false)">Enviar Ctrl+C</button>
-            <button type="button" class="btn soft" onclick="sendTextToPc(true)">Abrir no PC</button>
-          </div>
+        <div class="hub-grid">
+          <button type="button" class="hub-tile" onclick="switchTab('ia')">
+            <span class="hub-ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></span>
+            <span class="hub-tx"><div class="hub-name">Lumo IA</div><div class="hub-desc">Chat, links &amp; áudio</div></span>
+          </button>
+
+          <button type="button" class="hub-tile" onclick="switchTab('video')">
+            <span class="hub-ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg></span>
+            <span class="hub-tx"><div class="hub-name">Lumo Vídeo</div><div class="hub-desc">Streamings &amp; Party</div></span>
+          </button>
+
+          <button type="button" class="hub-tile" onclick="switchTab('ping')">
+            <span class="hub-badge" id="hub-ping-badge">0</span>
+            <span class="hub-ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+            <span class="hub-tx"><div class="hub-name">Lumo Ping</div><div class="hub-desc">Amigos &amp; Salas</div></span>
+          </button>
+
+          <button type="button" class="hub-tile" onclick="switchTab('bolso')">
+            <span class="hub-ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+            <span class="hub-tx"><div class="hub-name">Bolso Nuvem</div><div class="hub-desc">PC ↔ Celular</div></span>
+          </button>
+
+          <button type="button" class="hub-tile" onclick="switchTab('pc')">
+            <span class="hub-ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+            <span class="hub-tx"><div class="hub-name">Controle PC</div><div class="hub-desc" id="hub-pc-desc">Ctrl+C &amp; Notas</div></span>
+          </button>
+
+          <button type="button" class="hub-tile" onclick="switchTab('cfg')">
+            <span class="hub-ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="10.5" r="2.5"/><circle cx="8.5" cy="7.5" r="2.5"/><circle cx="6.5" cy="12.5" r="2.5"/><path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 4-4 4h-1.8a1.5 1.5 0 0 0-1.2 2.4c.5.7.8 1.5.8 2.3 0 .7-.6 1.3-1.3 1.3z"/></svg></span>
+            <span class="hub-tx"><div class="hub-name">Personalizar</div><div class="hub-desc">Temas &amp; Código PC</div></span>
+          </button>
         </div>
 
         <div class="card">
@@ -706,9 +738,89 @@
           <div id="task-list" style="display:flex; flex-direction:column; gap:6px;"></div>
         </div>
 
+        <form class="quick-ai-dock" onsubmit="submitQuickAi(event)">
+          <input type="text" id="quick-ai-input" placeholder="Pergunte qualquer coisa ao Lumo..." autocomplete="off" />
+          <button type="submit" class="btn primary sm">Ir</button>
+        </form>
+      </section>
+
+      <!-- === ABA 1: CONTROLE DO PC (DETALHADO) === -->
+      <section class="tab" id="tab-pc">
+        <div class="card">
+          <div class="card-title"><span>Mídia &amp; Energia do PC</span></div>
+          <div class="grid-3">
+            <button type="button" class="btn" onclick="sendCmd('media','prev')">⏮ Ant.</button>
+            <button type="button" class="btn primary" onclick="sendCmd('media','play_pause')">⏯ Play</button>
+            <button type="button" class="btn" onclick="sendCmd('media','next')">⏭ Próx.</button>
+          </div>
+          <div class="grid-3" style="margin-top:8px;">
+            <button type="button" class="btn sm" onclick="sendCmd('keep_awake','toggle')">☕ Café</button>
+            <button type="button" class="btn sm" onclick="sendCmd('sleep_pc', 30)">🌙 30 min</button>
+            <button type="button" class="btn sm" onclick="sendCmd('cancel_sleep', 1)">Cancelar</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Ctrl+C &amp; Links Rápidos</span></div>
+          <div class="pc-clip-box" id="pc-clip-wrap">
+            <div style="min-width:0; flex:1;">
+              <div style="font-size:10px; color:var(--accent); font-weight:700;">Do seu PC:</div>
+              <div id="pc-clip-text" style="font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
+            </div>
+            <button type="button" class="btn sm primary" onclick="copyPcClip()">Copiar</button>
+          </div>
+          <input type="text" id="clip-input" placeholder="Cole texto ou link para mandar ao PC..." />
+          <div class="grid-2" style="margin-top:8px;">
+            <button type="button" class="btn" onclick="sendTextToPc(false)">Enviar Ctrl+C</button>
+            <button type="button" class="btn soft" onclick="sendTextToPc(true)">Abrir no PC</button>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-title"><span>Notas Rápidas</span><span id="notes-saved" style="color:var(--muted); text-transform:none; font-weight:500;">Sincronizado</span></div>
           <textarea id="notes-input" placeholder="Suas notas sincronizam com o Lumo do Windows..." oninput="onNotesInput(this.value)"></textarea>
+        </div>
+      </section>
+
+      <!-- === ABA VÍDEO: MEUS STREAMINGS + WATCH PARTY === -->
+      <section class="tab" id="tab-video">
+        <div class="subtabs">
+          <button type="button" class="subtab active" data-vsub="stream" onclick="setVideoSub('stream')">Meus Streamings</button>
+          <button type="button" class="subtab" data-vsub="party" onclick="setVideoSub('party')">Watch Party</button>
+        </div>
+
+        <div id="v-stream-pane" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="stream-grid" id="stream-grid"></div>
+        </div>
+
+        <div id="v-party-pane" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="card">
+            <div class="card-title"><span>Sala Watch Party</span><span id="wp-room-badge">Sem sala</span></div>
+            <form class="row" onsubmit="joinWpRoom(event)">
+              <input type="text" id="wp-room-input" placeholder="Código da sala (ex: LUMO42)" style="text-transform:uppercase;" />
+              <button type="submit" class="btn primary sm">Entrar</button>
+            </form>
+            <form class="row" onsubmit="setWpYoutube(event)" style="margin-top:8px;">
+              <input type="url" id="wp-yt-input" placeholder="Link do YouTube para sincronizar..." />
+              <button type="submit" class="btn sm">Tocar</button>
+            </form>
+          </div>
+
+          <div class="wp-player-wrap" id="wp-stage">
+            <div class="wp-empty-stage">
+              <strong>Watch Party Lumo</strong>
+              <span>Entre em uma sala do PC ou cole um link do YouTube acima para assistir junto.</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Chat da Sala</span></div>
+            <div class="wp-chat-box" id="wp-chat-box"></div>
+            <form class="row" onsubmit="sendWpChatMsg(event)" style="margin-top:8px;">
+              <input type="text" id="wp-chat-input" placeholder="Escreva no chat da sala..." autocomplete="off" />
+              <button type="submit" class="btn primary sm">Enviar</button>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -829,27 +941,27 @@
       </section>
     </main>
 
-    <nav>
-      <button type="button" class="nav-btn active" data-t="pc" onclick="switchTab('pc')">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-        <span>PC</span>
+    <nav class="lumo-nav">
+      <button type="button" class="nav-btn active" data-t="resumo" onclick="switchTab('resumo')">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+        <span>Resumo</span>
       </button>
       <button type="button" class="nav-btn" data-t="ia" onclick="switchTab('ia')">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
         <span>IA</span>
+      </button>
+      <button type="button" class="nav-btn" data-t="video" onclick="switchTab('video')">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span>Vídeo</span>
       </button>
       <button type="button" class="nav-btn" data-t="ping" onclick="switchTab('ping')">
         <span class="nav-badge" id="nav-ping-badge">0</span>
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
         <span>Ping</span>
       </button>
       <button type="button" class="nav-btn" data-t="bolso" onclick="switchTab('bolso')">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <span>Bolso</span>
-      </button>
-      <button type="button" class="nav-btn" data-t="cfg" onclick="switchTab('cfg')">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Ajustes</span>
       </button>
     </nav>
   </div>
@@ -874,7 +986,7 @@
     try { tasks = JSON.parse(localStorage.getItem('lm_tasks') || '[]'); } catch (_) { tasks = []; }
     let lastTasksTs = 0, lastNotesTs = 0, lastClipTs = 0;
     let notesTimer = null, toastTimer = null, deferredInstall = null;
-    let activeTab = 'pc';
+    let activeTab = 'resumo';
     let pingSub = 'friends';
 
     // Estado do RGB
@@ -2079,10 +2191,11 @@
       if (pingRoom) { pollPing(); restartPingTimer(); }
       if (pairToken) loadPocket(false);
 
-      setInterval(pollSync, 6000);
-      setInterval(sendFriendsHeartbeat, 25000);
-      setInterval(pollFriends, 7000);
-      setInterval(() => { if (activeTab === 'bolso' && pairToken && document.visibilityState === 'visible') loadPocket(false); }, 7000);
+      setInterval(() => { if (document.visibilityState === 'visible' && pairToken && (activeTab === 'resumo' || activeTab === 'pc')) pollSync(); }, 18000);
+      setInterval(() => { if (document.visibilityState === 'visible') sendFriendsHeartbeat(); }, 60000);
+      setInterval(() => { if (document.visibilityState === 'visible' && activeTab === 'ping') pollFriends(); }, 12000);
+      setInterval(() => { if (document.visibilityState === 'visible' && activeTab !== 'ping') pollFriends(); }, 45000);
+      setInterval(() => { if (document.visibilityState === 'visible' && activeTab === 'bolso' && pairToken) loadPocket(false); }, 25000);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') { pollSync(); sendFriendsHeartbeat(); pollFriends(); pollPing(); }
       });
@@ -2092,5 +2205,6 @@
       }
     })();
   </script>
+  <script src="./mobile-v42.js"></script>
 </body>
 </html>

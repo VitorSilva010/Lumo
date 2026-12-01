@@ -1,5 +1,5 @@
-const CACHE_NAME = 'lumo-mobile-v4-0-6';
-const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'lumo-mobile-v4.2.0-0-6';
+const ASSETS = ['./', './index.html', './mobile-v42.css', './mobile-v42.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
