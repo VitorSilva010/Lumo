@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lumo Video · Barra Lateral</title>
+  <link rel="stylesheet" href="./stream-sidebar.css" />
+</head>
+<body>
+  <div class="rail-collapsed" id="rail-collapsed">
+    <button type="button" class="rail-btn" id="btn-expand" title="Expandir barra do Lumo">◀</button>
+    <div class="rail-eyes" title="Lumo Video"><i></i><i></i></div>
+    <button type="button" class="rail-btn" id="btn-rail-mic" title="Alternar Microfone">🎙</button>
+    <button type="button" class="rail-btn danger" id="btn-rail-close" title="Fechar janela">✕</button>
+  </div>
+
+  <div class="sb-shell" id="sb-shell">
+    <header class="sb-head">
+      <div class="sb-brand">
+        <span class="sb-eyes"><i></i><i></i></span>
+        <span>Lumo Video</span>
+      </div>
+      <div class="sb-head-actions">
+        <button type="button" class="sb-icon-btn" id="btn-collapse" title="Recolher barra">▶</button>
+        <button type="button" class="sb-icon-btn danger" id="btn-close" title="Fechar janela">✕</button>
+      </div>
+    </header>
+
+    <section class="sb-section">
+      <div class="sb-label">Trocar Streaming</div>
+      <div class="sb-stream-chips" id="sb-stream-chips"></div>
+    </section>
+
+    <section class="sb-section">
+      <div class="sb-label">
+        <span>Sala Watch Party (Chat &amp; Voz)</span>
+        <span id="sb-room-tag" class="sb-tag">Desconectado</span>
+      </div>
+      <form class="sb-row" id="sb-room-form">
+        <input type="text" id="sb-room-input" placeholder="Código (ex: LUMO42)" autocomplete="off" />
+        <button type="submit" class="sb-btn primary">Entrar</button>
+      </form>
+      <div class="sb-voice-bar" id="sb-voice-bar">
+        <button type="button" class="sb-btn" id="btn-mic">🎙 Mic: OFF</button>
+        <span class="sb-peers-info" id="sb-peers-info">0 na sala</span>
+      </div>
+    </section>
+
+    <section class="sb-chat-wrap">
+      <div class="sb-chat-feed" id="sb-chat-feed">
+        <div class="sb-sys">Entre em uma sala para conversar ou falar por voz enquanto assiste.</div>
+      </div>
+      <div class="sb-reactions" id="sb-reactions">
+        <button type="button" data-rx="🍿">🍿</button>
+        <button type="button" data-rx="😂">😂</button>
+        <button type="button" data-rx="😱">😱</button>
+        <button type="button" data-rx="🔥">🔥</button>
+        <button type="button" data-rx="❤️">❤️</button>
+      </div>
+      <form class="sb-row sb-chat-form" id="sb-chat-form">
+        <input type="text" id="sb-chat-input" placeholder="Mensagem no chat..." autocomplete="off" />
+        <button type="submit" class="sb-btn primary">Enviar</button>
+      </form>
+    </section>
+  </div>
+  <div id="sb-audios" style="display:none;"></div>
+  <script src="./stream-sidebar.js"></script>
+</body>
+</html>

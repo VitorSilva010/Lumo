@@ -939,6 +939,175 @@ fn delete_api_key(provider: String) -> Result<(), String> {
     Ok(())
 }
 
+
+static LUMO_STREAM_COLLAPSED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+fn apply_stream_layout(app: &tauri::AppHandle, total_w: f64, total_h: f64) {
+    let collapsed = LUMO_STREAM_COLLAPSED.load(std::sync::atomic::Ordering::Relaxed);
+    let side_w = if collapsed {
+        42.0_f64
+    } else {
+        340.0_f64.min((total_w * 0.36).max(280.0))
+    };
+    let stage_w = (total_w - side_w).max(200.0);
+
+    if let Some(stage) = app.get_webview("lv-stage") {
+        let _ = stage.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(
+            0.0, 0.0,
+        )));
+        let _ = stage.set_size(tauri::Size::Logical(tauri::LogicalSize::new(
+            stage_w, total_h,
+        )));
+    }
+    if let Some(side) = app.get_webview("lv-sidebar") {
+        let _ = side.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(
+            stage_w, 0.0,
+        )));
+        let _ = side.set_size(tauri::Size::Logical(tauri::LogicalSize::new(
+            side_w, total_h,
+        )));
+    }
+}
+
+#[tauri::command]
+async fn open_lumo_stream_window(
+    app: tauri::AppHandle,
+    url: String,
+    title: String,
+    collapsed: Option<bool>,
+) -> Result<(), String> {
+    let trimmed = url.trim().to_string();
+    if !trimmed.starts_with("https://") {
+        return Err("Apenas links HTTPS são suportados no Lumo Video.".to_string());
+    }
+    let parsed_url = tauri::Url::parse(&trimmed).map_err(|e| format!("URL inválida: {}", e))?;
+    let win_title = if title.trim().is_empty() {
+        "Lumo Video".to_string()
+    } else {
+        format!("Lumo Video · {}", title.trim())
+    };
+
+    if let Some(c) = collapsed {
+        LUMO_STREAM_COLLAPSED.store(c, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    if let Some(win) = app.get_window("lumo_stream") {
+        let _ = win.set_title(&win_title);
+        if let Some(stage) = app.get_webview("lv-stage") {
+            let _ = stage.navigate(parsed_url);
+        }
+        if let (Ok(sz), Ok(sc)) = (win.inner_size(), win.scale_factor()) {
+            if sc > 0.0 {
+                apply_stream_layout(&app, sz.width as f64 / sc, sz.height as f64 / sc);
+            }
+        }
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        return Ok(());
+    }
+
+    let init_w = 1280.0_f64;
+    let init_h = 740.0_f64;
+    let is_collapsed = LUMO_STREAM_COLLAPSED.load(std::sync::atomic::Ordering::Relaxed);
+    let side_w = if is_collapsed { 42.0_f64 } else { 340.0_f64 };
+    let stage_w = init_w - side_w;
+
+    let win = tauri::window::WindowBuilder::new(&app, "lumo_stream")
+        .title(&win_title)
+        .inner_size(init_w, init_h)
+        .min_inner_size(760.0, 480.0)
+        .center()
+        .build()
+        .map_err(|e| format!("Falha ao abrir janela do Lumo Video: {}", e))?;
+
+    let stage_builder = tauri::webview::WebviewBuilder::new(
+        "lv-stage",
+        tauri::WebviewUrl::External(parsed_url),
+    );
+    win.add_child(
+        stage_builder,
+        tauri::Position::Logical(tauri::LogicalPosition::new(0.0, 0.0)),
+        tauri::Size::Logical(tauri::LogicalSize::new(stage_w, init_h)),
+    )
+    .map_err(|e| format!("Falha ao montar palco de streaming: {}", e))?;
+
+    let side_builder = tauri::webview::WebviewBuilder::new(
+        "lv-sidebar",
+        tauri::WebviewUrl::App(std::path::PathBuf::from("stream-sidebar.html")),
+    );
+    win.add_child(
+        side_builder,
+        tauri::Position::Logical(tauri::LogicalPosition::new(stage_w, 0.0)),
+        tauri::Size::Logical(tauri::LogicalSize::new(side_w, init_h)),
+    )
+    .map_err(|e| format!("Falha ao montar barra lateral: {}", e))?;
+
+    let app_ev = app.clone();
+    let win_ev = win.clone();
+    win.on_window_event(move |event| {
+        if let tauri::WindowEvent::Resized(size) = event {
+            let scale = win_ev.scale_factor().unwrap_or(1.0);
+            if scale > 0.0 {
+                let tw = (size.width as f64 / scale).max(360.0);
+                let th = (size.height as f64 / scale).max(240.0);
+                apply_stream_layout(&app_ev, tw, th);
+            }
+        }
+    });
+
+    let _ = win.set_focus();
+    Ok(())
+}
+
+#[tauri::command]
+fn navigate_lumo_stream(app: tauri::AppHandle, url: String, title: String) -> Result<(), String> {
+    let trimmed = url.trim().to_string();
+    if !trimmed.starts_with("https://") {
+        return Err("Apenas links HTTPS são suportados.".to_string());
+    }
+    let parsed_url = tauri::Url::parse(&trimmed).map_err(|e| format!("URL inválida: {}", e))?;
+    if let Some(stage) = app.get_webview("lv-stage") {
+        stage
+            .navigate(parsed_url)
+            .map_err(|e| format!("Falha ao navegar: {}", e))?;
+    }
+    if let Some(win) = app.get_window("lumo_stream") {
+        if !title.trim().is_empty() {
+            let _ = win.set_title(&format!("Lumo Video · {}", title.trim()));
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn toggle_stream_sidebar(app: tauri::AppHandle, collapsed: Option<bool>) -> Result<bool, String> {
+    let next = match collapsed {
+        Some(v) => {
+            LUMO_STREAM_COLLAPSED.store(v, std::sync::atomic::Ordering::Relaxed);
+            v
+        }
+        None => LUMO_STREAM_COLLAPSED.load(std::sync::atomic::Ordering::Relaxed),
+    };
+    if let Some(win) = app.get_window("lumo_stream") {
+        if let (Ok(sz), Ok(sc)) = (win.inner_size(), win.scale_factor()) {
+            if sc > 0.0 {
+                apply_stream_layout(&app, sz.width as f64 / sc, sz.height as f64 / sc);
+            }
+        }
+    }
+    Ok(next)
+}
+
+#[tauri::command]
+fn close_lumo_stream_window(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_window("lumo_stream") {
+        let _ = win.close();
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn close_watch_party_window(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("watch_party") {
@@ -1648,6 +1817,10 @@ pub fn run() {
             open_youtube_login,
             open_watch_party_window,
             close_watch_party_window,
+            open_lumo_stream_window,
+            navigate_lumo_stream,
+            toggle_stream_sidebar,
+            close_lumo_stream_window,
             save_session_token,
             get_session_token,
             clear_session_token,

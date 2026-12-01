@@ -1297,7 +1297,12 @@ async function pollMobileCommands() {
       else if (cmd.action === 'cancel_sleep') await cancelPcSleep();
       else if (cmd.action === 'keep_awake') await toggleKeepAwake(!keepAwakeActive);
       else if (cmd.action === 'set_clip' && cmd.value && invoke) { await invoke('set_clipboard_text', { text: String(cmd.value) }); hopPill(); say('Texto recebido do celular!', 2800, true); }
-      else if (cmd.action === 'open_url' && cmd.value && invoke) await invoke('open_external_url', { url: String(cmd.value) });
+      else if (cmd.action === 'open_url' && cmd.value && invoke) {
+        const u = String(cmd.value);
+        const st = typeof isLumoStreamingUrl === 'function' ? isLumoStreamingUrl(u) : null;
+        if (st && typeof openLumoStreaming === 'function') await openLumoStreaming(u, st.name);
+        else await invoke('open_external_url', { url: u });
+      }
     }
   } catch (_) {}
 }

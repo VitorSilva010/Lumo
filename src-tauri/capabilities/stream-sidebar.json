@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "stream-sidebar",
+  "description": "Permissoes isoladas da barra lateral do Lumo Video Multi-Webview",
+  "webviews": [
+    "lv-sidebar"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}
