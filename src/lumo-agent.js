@@ -2,6 +2,17 @@
 (function initLumoAgent() {
   const invoke = window.__TAURI__?.core?.invoke;
   const MEM_KEY = 'lumo_long_memory_v1';
+  const LOG_KEY = 'lumo_agent_log_v1';
+  function logAction(text) {
+    try {
+      const list = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+      list.push({ text: String(text || '').slice(0, 160), at: Date.now() });
+      localStorage.setItem(LOG_KEY, JSON.stringify(list.slice(-50)));
+    } catch (_) {}
+  }
+  function loadActionLog() {
+    try { const a = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+  }
 
   function loadMemories() {
     try {
@@ -102,8 +113,12 @@
     if (cnt) cnt.textContent = String(list.length);
     const box = document.getElementById('la-mem-list');
     if (!box) return;
+    const log = loadActionLog().slice(-8).reverse();
+    const logHtml = log.length
+      ? '<div style="font-size:11px; font-weight:700; margin:10px 0 4px;">Histórico de ações do Agente</div>' + log.map((l) => `<div class="la-mem-item"><span>${esc(l.text)}</span><small>${new Date(l.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('')
+      : '';
     if (!list.length) {
-      box.innerHTML = '<div style="font-size:11px; color:var(--muted);">Nenhuma memória fixa ainda. Diga algo como "lembre que eu gosto de respostas diretas".</div>';
+      box.innerHTML = '<div style="font-size:11px; color:var(--muted);">Nenhuma memória fixa ainda. Diga algo como "lembre que eu gosto de respostas diretas".</div>' + logHtml;
       return;
     }
     box.innerHTML = list.map((m) => `
@@ -112,6 +127,7 @@
         <button type="button" class="la-mem-del" data-mid="${esc(m.id)}" title="Apagar memória">✕</button>
       </div>
     `).join('');
+    box.insertAdjacentHTML('beforeend', logHtml);
     box.querySelectorAll('[data-mid]').forEach((b) => {
       b.onclick = () => removeMemory(b.dataset.mid);
     });
@@ -321,6 +337,7 @@
         } else if (kind === 'TRASH_FILE' && invoke) {
           msg = await invoke('agent_move_to_trash', { path: arg });
         }
+        logAction(kind + ': ' + msg);
         card.classList.remove('danger');
         actBox.innerHTML = `<span style="font-size:11px; color:#4ade80; font-weight:700;">✓ ${esc(msg)}</span>`;
         if (typeof hopPill === 'function') hopPill();
@@ -336,6 +353,7 @@
     try {
       if (kind === 'OPEN_APP') {
         const res = await invoke('agent_launch_app', { target: arg });
+        logAction('Abriu aplicativo: ' + arg);
         return res;
       }
       if (kind === 'STREAMING' && typeof openLumoStreaming === 'function') {

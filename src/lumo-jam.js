@@ -20,6 +20,17 @@
   let pendingInvites = new Map(); // roomCode -> { hostUid, hostName, roomCode, title, artist, ts }
   let lastSyncSentAt = 0;
   let hostKeepAlive = 0;
+  let jamQueue = []; // fila da Jam (compactTrack[]), gerenciada pelo host
+  function trackFromCompact(tr) {
+    if (!tr) return null;
+    if (tr.s === 'sp') return { id: 'sp_' + tr.id, uri: 'spotify:track:' + tr.id, source: 'spotify', title: tr.ti, artist: tr.ar, artwork: '', duration: Number(tr.d || 0) };
+    if (tr.s === 'yt') return { id: 'yt_' + tr.id, videoId: tr.id, source: 'youtube', title: tr.ti, artist: tr.ar, artwork: 'https://i.ytimg.com/vi/' + tr.id + '/hqdefault.jpg', duration: Number(tr.d || 0) };
+    return { id: tr.id, source: 'audius', title: tr.ti, artist: tr.ar, artwork: '', duration: Number(tr.d || 0) };
+  }
+  function queueHtml() {
+    if (!jamQueue.length) return '';
+    return '<div class="lm-jam-sub">🎵 Fila: ' + jamQueue.map((t, i) => (i + 1) + '. ' + esc(t.ti) + ' — ' + esc(t.ar)).join(' · ') + '</div>';
+  }
   let lastAppliedKey = '';
 
   function getMe() {
@@ -71,6 +82,7 @@
       tr: compactTrack(st.track),
       p: st.playing ? 1 : 0,
       pos: Number((st.currentTime || 0).toFixed(1)),
+      q: jamQueue.slice(0, 5),
       ts: Date.now()
     };
   }
@@ -277,6 +289,7 @@
       const key = `${packet.tr.s}:${packet.tr.id}:${packet.p}:${Math.round((packet.pos || 0) / 2)}:${packet.ts}`;
       if (key === lastAppliedKey) return;
       lastAppliedKey = key;
+      if (Array.isArray(packet.q)) jamQueue = packet.q.slice(0, 10);
       if (window.LumoMusic?.applyJamState) {
         window.LumoMusic.applyJamState(packet);
       }
@@ -313,6 +326,7 @@
           <span class="lm-jam-pill"><i></i>AO VIVO</span>
         </div>
         <div class="lm-jam-sub">Seu player está sincronizado com a música, pausa e tempo de ${esc(hostInfo.name)}.</div>
+        ${queueHtml()}
         <div style="display:flex; gap:6px; margin-top:2px;">
           <button type="button" class="lm-jam-btn" style="flex:1;" data-jact="resync">Ressincronizar</button>
           <button type="button" class="lm-jam-btn danger" data-jact="leave">Sair da Jam</button>
@@ -364,6 +378,7 @@
           ${headRight}
         </div>
         <div class="lm-jam-sub">${role === 'host' ? 'Você está no comando. Tudo que você tocar sincroniza em tempo real.' : 'Convide amigos do Lumo Ping para escutarem a mesma música sincronizada.'}</div>
+        ${role === 'host' ? queueHtml() + '<div style="display:flex;gap:6px;"><button type="button" class="lm-jam-btn" style="flex:1;" data-jact="qadd">Adicionar atual à fila</button><button type="button" class="lm-jam-btn" style="flex:1;" data-jact="qnext">Tocar próxima da fila</button></div>' : ''}
         ${invHtml}
         <div class="lm-jam-friends">${fHtml}</div>`;
     }
@@ -391,6 +406,17 @@
     else if (act === 'end') endJam(false);
     else if (act === 'leave') leaveJam(false);
     else if (act === 'resync') requestResync();
+    else if (act === 'qadd' && role === 'host') {
+      const st = window.LumoMusic?.getState ? window.LumoMusic.getState() : null;
+      const ct = st && st.track ? compactTrack(st.track) : null;
+      if (ct && !jamQueue.some((t) => t.id === ct.id)) { jamQueue.push(ct); broadcastSync(true); notifyUI(); if (typeof say === 'function') say('Adicionada à fila da Jam!', 2000, true); }
+    }
+    else if (act === 'qnext' && role === 'host') {
+      const next = jamQueue.shift();
+      const track = trackFromCompact(next);
+      if (track && window.LumoMusic?.playTrack) { window.LumoMusic.playTrack(track, [track], 0); setTimeout(() => broadcastSync(true), 600); notifyUI(); }
+      else if (typeof say === 'function') say('A fila da Jam está vazia.', 2000, true);
+    }
   });
 
   window.LumoJam = {
