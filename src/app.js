@@ -1264,7 +1264,7 @@ async function wakeFromGame() {
 
 // Ponte Mobile (PWA)
 let syncToken = localStorage.getItem('lumo_sync_token') || '', lastRemoteTasksTs = 0, lastRemoteNotesTs = 0, lastRemoteCmdId = '';
-function createPairCode() { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let o = 'LUMO-'; for (let i = 0; i < 6; i++) o += c[Math.floor(Math.random() * c.length)]; return o; }
+function createPairCode() { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const buf = new Uint8Array(10); crypto.getRandomValues(buf); let o = 'LUMO-'; for (const b of buf) o += c[b % c.length]; return o; }
 function renderMobileQR() {
   if (!syncToken) { syncToken = createPairCode(); localStorage.setItem('lumo_sync_token', syncToken); }
   const url = 'https://vitorsilva010.github.io/Lumo/app/?pair=' + encodeURIComponent(syncToken);
