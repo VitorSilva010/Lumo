@@ -32,16 +32,14 @@
     const game = window.currentGameName || '';
     if (game && game !== lastGame) {
       lastGame = game;
-      generateTip(game);
+      // Mostra na inicialização do jogo, enquanto ele ainda está abrindo
+      generateTip(game).then(() => {
+        if (pendingTip && pendingTip.game === game && typeof say === 'function') {
+          say('Enquanto ' + game + ' abre: ' + pendingTip.tip, 9000, true);
+        }
+      });
     }
-    if (!game && lastGame) {
-      // Saiu do jogo: agora sim mostra a dica, sem ter interrompido a partida
-      if (pendingTip && pendingTip.game === lastGame && typeof say === 'function') {
-        say('Dica pra próxima partida de ' + pendingTip.game + ': ' + pendingTip.tip, 9000, true);
-      }
-      lastGame = '';
-      pendingTip = null;
-    }
+    if (!game && lastGame) { lastGame = ''; pendingTip = null; }
   }, 5000);
 
   window.LumoSmartTips = { generateTip };
