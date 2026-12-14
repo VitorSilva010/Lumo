@@ -458,3 +458,78 @@ window.lumoNotify = function (title, body) {
     } else new Notification(title, { body, icon: './icon.svg' });
   } catch (_) {}
 };
+
+// === Exclusivos do Mobile: agitar, voz e bateria ===
+(function mobileExclusive() {
+  const resumo = document.getElementById('tab-resumo');
+  if (resumo && !document.getElementById('lm-exclusive')) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'lm-exclusive';
+    card.innerHTML = `
+      <div class="label-xs">Só no Mobile</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+        <button type="button" class="btn-primary" id="lm-voice">Falar com o Lumo</button>
+        <button type="button" class="btn-primary" id="lm-shake-toggle">Agitar p/ enviar texto</button>
+      </div>
+      <div id="lm-battery" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Agite o celular para enviar o texto copiado direto pro PC.</div>`;
+    resumo.appendChild(card);
+
+    document.getElementById('lm-voice').onclick = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { if (window.lumoSay) window.lumoSay('Voz não suportada neste navegador.'); return; }
+      const rec = new SR();
+      rec.lang = 'pt-BR';
+      rec.onresult = (e) => {
+        const text = e.results?.[0]?.[0]?.transcript || '';
+        const input = document.querySelector('#tab-ia input, #tab-ia textarea');
+        if (input && text) { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (window.lumoSay) window.lumoSay(text ? 'Ouvi: ' + text : 'Não entendi, tenta de novo.');
+      };
+      rec.onerror = () => { if (window.lumoSay) window.lumoSay('Não consegui ouvir agora.'); };
+      rec.start();
+      if (window.lumoSay) window.lumoSay('Pode falar...');
+    };
+
+    let shakeOn = localStorage.getItem('lm_shake') === '1';
+    let lastShake = 0;
+    const btn = document.getElementById('lm-shake-toggle');
+    const paint = () => { btn.textContent = shakeOn ? 'Agitar: ligado' : 'Agitar p/ enviar texto'; };
+    paint();
+    btn.onclick = async () => {
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        await DeviceMotionEvent.requestPermission().catch(() => {});
+      }
+      shakeOn = !shakeOn;
+      localStorage.setItem('lm_shake', shakeOn ? '1' : '0');
+      paint();
+    };
+    window.addEventListener('devicemotion', async (e) => {
+      if (!shakeOn) return;
+      const a = e.accelerationIncludingGravity;
+      if (!a) return;
+      const force = Math.abs(a.x || 0) + Math.abs(a.y || 0) + Math.abs(a.z || 0);
+      if (force > 55 && Date.now() - lastShake > 2500) {
+        lastShake = Date.now();
+        if (navigator.vibrate) navigator.vibrate(60);
+        try {
+          const text = await navigator.clipboard.readText();
+          if (text && window.lumoSay) window.lumoSay('Texto pronto pra enviar ao PC: ' + text.slice(0, 60));
+        } catch (_) {
+          if (window.lumoSay) window.lumoSay('Agitou! Cole o texto na aba Bolso pra enviar ao PC.');
+        }
+      }
+    });
+
+    if (navigator.getBattery) {
+      navigator.getBattery().then((b) => {
+        const el = document.getElementById('lm-battery');
+        const paintB = () => { if (el) el.textContent = 'Bateria do celular: ' + Math.round(b.level * 100) + '%' + (b.charging ? ' (carregando)' : ''); };
+        paintB();
+        b.addEventListener('levelchange', paintB);
+        b.addEventListener('chargingchange', paintB);
+      }).catch(() => {});
+    }
+  }
+})();
