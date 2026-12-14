@@ -213,12 +213,12 @@
       .map((m) => {
         const isMe = m.sender_id === myId;
         if (m.kind === 'nudge') {
-          return `<div class="ping-msg nudge"><span style="color:${esc(m.sender_color)}">${esc(m.sender_name)}</span> ${esc(m.body)} <span class="ping-time">${fmtTime(m.created_at)}</span></div>`;
+          return `<div class="ping-msg nudge"><span style="color:${/^#[0-9a-fA-F]{6}$/.test(m.sender_color||'') ? m.sender_color : 'var(--accent)'}">${esc(m.sender_name)}</span> ${esc(m.body)} <span class="ping-time">${fmtTime(m.created_at)}</span></div>`;
         }
         return `
           <div class="ping-msg ${isMe ? 'me' : ''}">
             <div class="ping-msg-head">
-              <span class="ping-sender" style="color:${isMe ? 'var(--accent)' : esc(m.sender_color)}">${isMe ? 'Você' : esc(m.sender_name)}</span>
+              <span class="ping-sender" style="color:${isMe || !/^#[0-9a-fA-F]{6}$/.test(m.sender_color||'') ? 'var(--accent)' : m.sender_color}">${isMe ? 'Você' : esc(m.sender_name)}</span>
               <span class="ping-time">${fmtTime(m.created_at)}</span>
             </div>
             <div>${esc(m.body)}</div>

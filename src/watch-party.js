@@ -638,7 +638,7 @@
       return `
         <div class="wp-msg ${isMe ? 'me' : 'them'}">
           <div class="wp-msg-meta">
-            <span style="color:${esc(m.sender_color || '#f6b974')}">${esc(m.sender_name)}</span>
+            <span style="color:${/^#[0-9a-fA-F]{6}$/.test(m.sender_color||'') ? m.sender_color : '#f6b974'}">${esc(m.sender_name)}</span>
             <small>${fmtTime(m.created_at)}</small>
           </div>
           ${content}

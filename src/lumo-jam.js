@@ -264,7 +264,7 @@
       return;
     }
 
-    if (packet.t === 'end' && role === 'guest' && hostInfo?.roomCode === roomCode) {
+    if (packet.t === 'end' && role === 'guest' && hostInfo?.roomCode === roomCode && (!hostInfo.uid || senderUid === hostInfo.uid)) {
       role = 'idle';
       hostInfo = null;
       updateWatchedRooms();
@@ -273,7 +273,7 @@
       return;
     }
 
-    if (packet.t === 'sync' && role === 'guest' && hostInfo?.roomCode === roomCode && packet.tr) {
+    if (packet.t === 'sync' && role === 'guest' && hostInfo?.roomCode === roomCode && (!hostInfo.uid || senderUid === hostInfo.uid) && packet.tr) {
       const key = `${packet.tr.s}:${packet.tr.id}:${packet.p}:${Math.round((packet.pos || 0) / 2)}:${packet.ts}`;
       if (key === lastAppliedKey) return;
       lastAppliedKey = key;

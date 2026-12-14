@@ -540,7 +540,7 @@
       if (m.kind === 'nudge') {
         prevSender = '';
         prevKind = 'nudge';
-        html.push(`<div class="pf-nudge-pill"><strong style="color:${esc(m.sender_color || 'var(--accent)')}">${esc(m.sender_name)}</strong> ${esc(m.body)} <span style="opacity:0.55; font-size:9px; margin-left:3px;">${fmtTime(m.created_at)}</span></div>`);
+        html.push(`<div class="pf-nudge-pill"><strong style="color:${/^#[0-9a-fA-F]{6}$/.test(m.sender_color||'') ? m.sender_color : 'var(--accent)'}">${esc(m.sender_name)}</strong> ${esc(m.body)} <span style="opacity:0.55; font-size:9px; margin-left:3px;">${fmtTime(m.created_at)}</span></div>`);
         continue;
       }
 

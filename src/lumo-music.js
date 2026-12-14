@@ -1563,7 +1563,7 @@
           <button type="button" class="lm-chip active" data-sppl-play="${esc(activeSpPlaylist.id)}" data-spplname="${esc(activeSpPlaylist.name)}" style="padding:4px 9px;">Tocar</button>
         </div>`;
         listHtml = plHeader + (results.length
-          ? results.map((t, i) => renderTrackRow(t, i, 'search')).join('')
+          ? renderTrackRows(results, 'explore')
           : `<div style="font-size:10.8px; color:var(--muted); text-align:center; padding:14px;">${esc(listMsg || 'Nenhuma faixa encontrada.')}</div>`);
       } else if (searchSrc === 'spotify' && spChip === 'playlists' && spTokens?.access_token) {
         listHtml = spPlaylists.length
