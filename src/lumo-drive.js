@@ -1,0 +1,76 @@
+// === LUMO DRIVE: biblioteca musical da conta própria do usuário ===
+(function initLumoDrive() {
+  const API = typeof API_BASE !== 'undefined' ? API_BASE : 'https://lumo-ai.sivavieiravitor.workers.dev';
+  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  let audio = null;
+  let files = [];
+
+  function mount() {
+    const view = document.getElementById('view-midia');
+    if (!view || document.getElementById('lumo-drive-card')) return;
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'lumo-drive-card';
+    card.innerHTML = `
+      <div class="label-xs">Minha biblioteca no Google Drive</div>
+      <div style="font-size:11px;color:var(--muted);margin:4px 0 8px;">Suas músicas, sua nuvem. Conecte seu Drive e toque os arquivos de áudio da sua conta, organizados por pasta.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn-primary" id="ld-connect">Conectar Drive</button>
+        <button type="button" class="btn-primary" id="ld-refresh">Atualizar lista</button>
+        <button type="button" class="btn-primary" id="ld-stop">Parar</button>
+      </div>
+      <div id="ld-list" style="margin-top:8px;font-size:12px;"></div>`;
+    view.appendChild(card);
+    document.getElementById('ld-connect').onclick = connect;
+    document.getElementById('ld-refresh').onclick = refresh;
+    document.getElementById('ld-stop').onclick = () => { if (audio) { audio.pause(); audio = null; } };
+    refresh();
+  }
+
+  async function connect() {
+    try {
+      const r = await fetch(API + '/drive/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' }, body: '{}' });
+      const d = await r.json().catch(() => ({}));
+      if (!d.ok || !d.url) { if (typeof say === 'function') say(d.error || 'Entre na Conta Lumo primeiro.', 3200, true); return; }
+      const invoke = window.__TAURI__?.core?.invoke;
+      if (invoke) await invoke('open_external_url', { url: d.url }).catch(() => window.open(d.url, '_blank'));
+      else window.open(d.url, '_blank');
+      if (typeof say === 'function') say('Autorize o Drive no navegador e depois toque em Atualizar lista.', 4200, true);
+    } catch (_) {}
+  }
+
+  async function refresh() {
+    const box = document.getElementById('ld-list');
+    if (!box) return;
+    try {
+      const r = await fetch(API + '/drive/list', { headers: { 'X-Lumo-Client': 'lumo-desktop-v1' } });
+      const d = await r.json().catch(() => ({}));
+      if (!d.connected) { box.innerHTML = '<span style="color:var(--muted)">Drive ainda não conectado.</span>'; return; }
+      files = Array.isArray(d.files) ? d.files : [];
+      if (!files.length) { box.innerHTML = '<span style="color:var(--muted)">Nenhum arquivo de áudio encontrado no seu Drive. Envie músicas pra uma pasta e atualize.</span>'; return; }
+      box.innerHTML = files.slice(0, 100).map((f, i) =>
+        `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span>${esc(f.name.replace(/\.[^.]+$/, ''))}</span><button type="button" class="btn-primary" data-ld-play="${i}">Tocar</button></div>`
+      ).join('');
+      box.querySelectorAll('[data-ld-play]').forEach((b) => { b.onclick = () => play(files[Number(b.dataset.ldPlay)]); });
+    } catch (_) { box.innerHTML = '<span style="color:var(--muted)">Não consegui falar com o servidor agora.</span>'; }
+  }
+
+  async function play(file) {
+    if (!file) return;
+    try {
+      if (typeof say === 'function') say('Carregando do seu Drive: ' + file.name, 2600, true);
+      const r = await fetch(API + '/drive/stream?id=' + encodeURIComponent(file.id), { headers: { 'X-Lumo-Client': 'lumo-desktop-v1' } });
+      if (!r.ok) throw new Error('stream');
+      const blob = await r.blob();
+      if (audio) audio.pause();
+      audio = new Audio(URL.createObjectURL(blob));
+      await audio.play();
+    } catch (_) {
+      if (typeof say === 'function') say('Não consegui tocar esse arquivo do Drive.', 3000, true);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+  else mount();
+  window.LumoDrive = { refresh, connect };
+})();
