@@ -36,6 +36,7 @@
       generateTip(game).then(() => {
         if (pendingTip && pendingTip.game === game && typeof say === 'function') {
           say('Enquanto ' + game + ' abre: ' + pendingTip.tip, 9000, true);
+          if (localStorage.getItem('lumo_voice_tips') === '1' && typeof speakText === 'function') speakText(pendingTip.tip);
         }
       });
     }
@@ -43,4 +44,18 @@
   }, 5000);
 
   window.LumoSmartTips = { generateTip };
+})();
+
+
+// Opção: falar as dicas em voz alta
+(function voiceTipsToggle() {
+  const host = document.getElementById('autohide-toggle')?.closest('.card');
+  if (!host || document.getElementById('voice-tips-toggle')) return;
+  const row = document.createElement('label');
+  row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;';
+  row.innerHTML = '<input type="checkbox" id="voice-tips-toggle" /> Falar dicas de jogo e música em voz alta';
+  host.appendChild(row);
+  const chk = row.querySelector('#voice-tips-toggle');
+  chk.checked = localStorage.getItem('lumo_voice_tips') === '1';
+  chk.onchange = () => localStorage.setItem('lumo_voice_tips', chk.checked ? '1' : '0');
 })();
