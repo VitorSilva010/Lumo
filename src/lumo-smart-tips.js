@@ -67,6 +67,10 @@
 // Voz premium com cache compartilhado: gera uma vez, todos reutilizam
 window.LumoVoiceTip = async function (key, text) {
   try {
+    const slug = key.replace(/^game-/, '');
+    const staticAudio = new Audio('https://vitorsilva010.github.io/Lumo/audio/dica-' + slug + '.mp3');
+    const playedStatic = await staticAudio.play().then(() => true).catch(() => false);
+    if (playedStatic) return true;
     const API = typeof API_BASE !== 'undefined' ? API_BASE : 'https://lumo-ai.sivavieiravitor.workers.dev';
     const r = await fetch(API + '/tts/tip', {
       method: 'POST',
