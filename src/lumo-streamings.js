@@ -17,7 +17,24 @@
     return STREAMINGS.find((s) => low.includes(s.host)) || null;
   };
 
+  const SEARCH_URLS = {
+    netflix: 'https://www.netflix.com/search?q=',
+    max: 'https://play.max.com/search?q=',
+    disney: 'https://www.disneyplus.com/search?q=',
+    prime: 'https://www.primevideo.com/search/ref=atv_nb_sr?phrase=',
+    crunchyroll: 'https://www.crunchyroll.com/search?q=',
+    globoplay: 'https://globoplay.globo.com/busca/?q=',
+    youtube: 'https://www.youtube.com/results?search_query=',
+    twitch: 'https://www.twitch.tv/search?term='
+  };
+  window.lumoStreamingSearch = function lumoStreamingSearch(serviceId, query) {
+    const s = STREAMINGS.find((x) => x.id === serviceId);
+    if (!s || !query) return;
+    window.openLumoStreaming((SEARCH_URLS[serviceId] || s.url) + encodeURIComponent(query), s.name);
+  };
+
   window.openLumoStreaming = async function openLumoStreaming(url, title, forceCollapsed) {
+    try { localStorage.setItem('lumo_stream_last', JSON.stringify({ url, title: title || 'Streaming', at: Date.now() })); } catch (_) {}
     const collapsed = typeof forceCollapsed === 'boolean'
       ? forceCollapsed
       : localStorage.getItem('lumo_stream_start_collapsed') === '1';
@@ -61,6 +78,12 @@
           Barra recolhida
         </label>
       </div>
+      <div style="display:flex;gap:6px;margin:8px 0;">
+        <input type="text" id="lv-search-input" placeholder="Buscar filme ou série..." style="flex:1;" />
+        <select id="lv-search-service">${STREAMINGS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+        <button type="button" class="lv-stream-btn" id="lv-search-btn">Buscar</button>
+        <button type="button" class="lv-stream-btn" id="lv-continue-btn">Continuar</button>
+      </div>
       <div class="lv-shelf-grid">
         ${STREAMINGS.map((s) => `
           <button type="button" class="lv-stream-btn" data-url="${s.url}" data-name="${s.name}">
@@ -83,6 +106,18 @@
       localStorage.setItem('lumo_stream_start_collapsed', ev.target.checked ? '1' : '0');
     });
 
+    card.querySelector('#lv-search-btn')?.addEventListener('click', () => {
+      const q = card.querySelector('#lv-search-input')?.value?.trim();
+      const svc = card.querySelector('#lv-search-service')?.value;
+      if (q) window.lumoStreamingSearch(svc, q);
+    });
+    card.querySelector('#lv-continue-btn')?.addEventListener('click', () => {
+      try {
+        const last = JSON.parse(localStorage.getItem('lumo_stream_last') || 'null');
+        if (last?.url) window.openLumoStreaming(last.url, last.title);
+        else if (typeof say === 'function') say('Nenhum streaming aberto ainda.', 2400, true);
+      } catch (_) {}
+    });
     card.addEventListener('click', (ev) => {
       const btn = ev.target.closest('.lv-stream-btn');
       if (!btn) return;
