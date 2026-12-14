@@ -579,6 +579,7 @@ function syncPlayVisuals() {
   const playing = Boolean(isMediaPlaying || activeAmbient);
   document.getElementById('mini-media-strip').classList.toggle('playing', playing);
   document.getElementById('eq-bars').classList.toggle('show', playing);
+  document.getElementById('lumo-pill')?.classList.toggle('dancing', playing);
   const svgInner = playing
     ? '<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/>'
     : '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/>';

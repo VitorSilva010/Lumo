@@ -9700,3 +9700,6 @@ body.surface-light #panel select {
 #lumo-steam-card button { border-radius: 12px; font-weight: 700; }
 #view-resumo .card { border-radius: 18px; }
 #lumo-points-box .btn-primary { padding: 4px 12px; border-radius: 999px; font-size: 11px; }
+
+#lumo-pill.dancing { animation: lumoDance 0.9s ease-in-out infinite; }
+@keyframes lumoDance { 0%,100% { transform: translateY(0) rotate(0deg); } 25% { transform: translateY(-3px) rotate(-1.2deg); } 50% { transform: translateY(0) rotate(0deg); } 75% { transform: translateY(-3px) rotate(1.2deg); } }
