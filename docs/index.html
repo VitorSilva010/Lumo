@@ -308,8 +308,9 @@
           <div class="hero-ctas">
             <a href="https://apps.microsoft.com/detail/9NFBR3M9ZXBQ" id="hero-dl" class="btn btn-primary btn-lg">
               <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              Baixar para Windows
+              Baixar na Microsoft Store
             </a>
+            <a href="https://github.com/VitorSilva010/Lumo/releases/latest" id="exe-dl" class="btn btn-lg">Instalador direto (.exe)</a>
             <a href="./app/" class="btn btn-lg">
               <svg class="ic" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
               Abrir Lumo Mobile
@@ -578,7 +579,7 @@
           if (exeUrl && apkUrl) break;
         }
         if (exeUrl) {
-          ['nav-dl', 'hero-dl', 'free-dl'].forEach((id) => {
+          ['exe-dl'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.href = exeUrl;
           });
