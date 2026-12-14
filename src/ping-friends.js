@@ -1085,7 +1085,9 @@
   function onClockTick() {
     lastTickAt = Date.now();
     tickCount++;
-    pollFriends();
+    // Lista de amigos a cada 10s basta; DM aberta e Jam seguem em 2s.
+    // Polling a cada 2s para sempre estoura cota do Worker/KV.
+    if (tickCount % 5 === 0) pollFriends();
     if (activeFriend) pollActiveDm();
     if (jamWatchRooms.size) pollJamRooms();
     if (tickCount % 10 === 0) sendHeartbeat();
