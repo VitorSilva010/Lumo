@@ -36,9 +36,10 @@
         const owned = pro() || s.owned.includes(item.id);
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px;">
           <span>${item.name}</span>
-          ${owned ? '<span style="color:var(--accent)">Liberado</span>' : `<button type="button" class="btn-primary" data-buy="${item.id}">${item.cost} pts</button>`}
+          ${owned ? `<button type="button" class="btn-primary" data-equip="${item.id}">${s.equipped === item.id ? 'Equipado' : 'Equipar'}</button>` : `<button type="button" class="btn-primary" data-buy="${item.id}">${item.cost} pts</button>`}
         </div>`;
       }).join('')}`;
+    box.querySelectorAll('[data-equip]').forEach((b) => { b.onclick = () => { const st = load(); st.equipped = st.equipped === b.dataset.equip ? '' : b.dataset.equip; save(st); render(); applyCosmetics(); }; });
     box.querySelectorAll('[data-buy]').forEach((b) => {
       b.onclick = () => {
         const item = CATALOG.find((x) => x.id === b.dataset.buy);
@@ -69,7 +70,7 @@
   function applyCosmetics() {
     const pill = document.getElementById('lumo-pill');
     if (!pill) return;
-    const owned = pro() ? CATALOG.map((x) => x.id) : load().owned;
+    const equipped = load().equipped || ''; const owned = equipped ? [equipped] : [];
     ['skin-neon','skin-galaxia','skin-ouro','efeito-brilho'].forEach((id) => pill.classList.toggle(id, owned.includes(id)));
     let acc = document.getElementById('lumo-accessory');
     if (!acc) {
