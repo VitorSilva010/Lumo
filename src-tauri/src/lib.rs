@@ -1091,7 +1091,7 @@ fn agent_pc_action(action: String) -> Result<String, String> {
                     .map(|d| d.as_secs())
                     .unwrap_or(0);
                 let out_file = dir.join(format!("lumo-print-{}.png", ts));
-                let out_str = out_file.to_string_lossy().replace(''', "''");
+                let out_str = out_file.to_string_lossy().replace('\'', "''");
                 let ps = format!(
                     "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;                      $b=[System.Windows.Forms.SystemInformation]::VirtualScreen;                      $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height;                      $g=[System.Drawing.Graphics]::FromImage($bmp);                      $g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size);                      $bmp.Save('{}',[System.Drawing.Imaging.ImageFormat]::Png);                      $g.Dispose(); $bmp.Dispose();",
                     out_str
@@ -1108,7 +1108,7 @@ fn agent_pc_action(action: String) -> Result<String, String> {
                 }
             }
             "system_stats" => {
-                let ps = "$os=Get-CimInstance Win32_OperatingSystem;                     $cpu=(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average;                     $disk=Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'";                     $totRam=[math]::Round($os.TotalVisibleMemorySize/1MB,1);                     $freeRam=[math]::Round($os.FreePhysicalMemory/1MB,1);                     $usedRam=[math]::Round($totRam-$freeRam,1);                     $freeDisk=[math]::Round($disk.FreeSpace/1GB,1);                     $totDisk=[math]::Round($disk.Size/1GB,1);                     @{cpu=[int]$cpu;ram_used_gb=$usedRam;ram_total_gb=$totRam;disk_free_gb=$freeDisk;disk_total_gb=$totDisk} | ConvertTo-Json -Compress";
+                let ps = "$os=Get-CimInstance Win32_OperatingSystem;                     $cpu=(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average;                     $disk=Get-CimInstance Win32_LogicalDisk -Filter \"DeviceID='C:'\";                     $totRam=[math]::Round($os.TotalVisibleMemorySize/1MB,1);                     $freeRam=[math]::Round($os.FreePhysicalMemory/1MB,1);                     $usedRam=[math]::Round($totRam-$freeRam,1);                     $freeDisk=[math]::Round($disk.FreeSpace/1GB,1);                     $totDisk=[math]::Round($disk.Size/1GB,1);                     @{cpu=[int]$cpu;ram_used_gb=$usedRam;ram_total_gb=$totRam;disk_free_gb=$freeDisk;disk_total_gb=$totDisk} | ConvertTo-Json -Compress";
                 let out = std::process::Command::new("powershell")
                     .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", ps])
                     .creation_flags(CREATE_NO_WINDOW)
@@ -1192,7 +1192,7 @@ fn agent_move_to_trash(window: tauri::WebviewWindow, path: String) -> Result<Str
                 return Err("Por segurança, o Lumo não move pastas de sistema para a Lixeira.".to_string());
             }
         }
-        let clean = target.to_string_lossy().trim_start_matches("\\?\").replace(''', "''");
+        let clean = target.to_string_lossy().trim_start_matches("\\?\").replace('\'', "''");
         let ps = if target.is_dir() {
             format!(
                 "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('{}','OnlyErrorDialogs','SendToRecycleBin')",
