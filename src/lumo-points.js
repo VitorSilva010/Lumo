@@ -30,7 +30,7 @@
     if (!box) return;
     const s = load();
     box.innerHTML = `
-      <div class="label-xs">Pontos Lumo: ${pro() ? 'tudo liberado no seu plano' : s.balance + ' pontos'}</div>
+      <div class="label-xs">Pontos Lumo: ${s.balance} pontos acumulados${pro() ? ' · tudo liberado no seu plano' : ''}</div>
       <div style="font-size:11px;color:var(--muted);margin:4px 0 8px;">Ganhe pontos usando o Lumo todo dia e troque por skins e cosméticos. Quem tem plano já tem tudo.</div>
       ${CATALOG.map((item) => {
         const owned = pro() || s.owned.includes(item.id);
@@ -57,11 +57,11 @@
   }
 
   function mount() {
-    const host = document.getElementById('autohide-toggle')?.closest('.card');
+    const host = document.getElementById('view-aparencia') || document.getElementById('autohide-toggle')?.closest('.card');
     if (!host || document.getElementById('lumo-points-box')) return;
     const box = document.createElement('div');
     box.id = 'lumo-points-box';
-    box.style.marginTop = '10px';
+    box.className = 'card'; box.style.marginTop = '10px';
     host.appendChild(box);
     render();
   }

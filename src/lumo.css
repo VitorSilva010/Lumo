@@ -9692,3 +9692,11 @@ body.surface-light #panel select {
 #lumo-pill.skin-ouro { background: linear-gradient(135deg, #451a03, #92400e, #f59e0b) !important; border-color: #fbbf24 !important; }
 #lumo-pill.efeito-brilho { animation: lumoSparkle 2.4s ease-in-out infinite; }
 @keyframes lumoSparkle { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
+
+/* Correções pedidas pelo Vitor */
+.brand-dot { animation: none !important; }
+#lumo-steam-card { border-radius: 18px; padding: 14px; background: linear-gradient(145deg, rgba(27,40,56,.85), rgba(13,20,32,.9)); border: 1px solid rgba(102,192,244,.25); }
+#lumo-steam-card input { border-radius: 12px; }
+#lumo-steam-card button { border-radius: 12px; font-weight: 700; }
+#view-resumo .card { border-radius: 18px; }
+#lumo-points-box .btn-primary { padding: 4px 12px; border-radius: 999px; font-size: 11px; }
