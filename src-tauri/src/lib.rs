@@ -944,6 +944,19 @@ fn save_api_key(window: tauri::WebviewWindow, provider: String, api_key: String)
 }
 
 #[tauri::command]
+fn get_api_key(window: tauri::WebviewWindow, provider: String) -> Result<Option<String>, String> {
+    ensure_main_window(&window)?;
+    if !matches!(provider.as_str(), "twitch_auth") {
+        return Err("Provedor não permitido.".to_string());
+    }
+    let entry = Entry::new("lumo-assistant", &provider).map_err(|e| e.to_string())?;
+    match entry.get_password() {
+        Ok(pw) if !pw.trim().is_empty() => Ok(Some(pw)),
+        _ => Ok(None),
+    }
+}
+
+#[tauri::command]
 fn delete_api_key(window: tauri::WebviewWindow, provider: String) -> Result<(), String> {
     ensure_main_window(&window)?;
     let entry = Entry::new("lumo-assistant", &provider).map_err(|e| e.to_string())?;
@@ -2066,6 +2079,7 @@ pub fn run() {
             get_autostart,
             set_autostart,
             save_api_key,
+            get_api_key,
             delete_api_key,
             activate_license,
             set_obs_invisible,

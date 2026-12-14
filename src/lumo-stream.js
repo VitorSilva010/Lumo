@@ -45,6 +45,20 @@
     const sa = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
     if (sa && sa.access_token && sa.user_id) twAuth = sa;
   } catch (_) {}
+  // Token da Twitch mora no cofre do Windows, não em texto puro.
+  (async () => {
+    if (typeof invoke !== 'function') return;
+    try {
+      const raw = await invoke('get_api_key', { provider: 'twitch_auth' });
+      if (raw) {
+        const sa = JSON.parse(raw);
+        if (sa && sa.access_token && sa.user_id) twAuth = sa;
+      } else if (twAuth) {
+        await invoke('save_api_key', { provider: 'twitch_auth', apiKey: JSON.stringify(twAuth) });
+      }
+      localStorage.removeItem(AUTH_KEY);
+    } catch (_) {}
+  })();
 
   let activeTab = 'chat'; // 'chat' | 'livepix' | 'rules'
   let chatFilter = 'all'; // 'all' | 'alerts'
@@ -85,8 +99,10 @@
   }
 
   function saveTwAuth() {
-    if (twAuth) localStorage.setItem(AUTH_KEY, JSON.stringify(twAuth));
-    else localStorage.removeItem(AUTH_KEY);
+    localStorage.removeItem(AUTH_KEY);
+    if (typeof invoke !== 'function') return;
+    if (twAuth) invoke('save_api_key', { provider: 'twitch_auth', apiKey: JSON.stringify(twAuth) }).catch(() => {});
+    else invoke('delete_api_key', { provider: 'twitch_auth' }).catch(() => {});
   }
 
   function esc(s) {
