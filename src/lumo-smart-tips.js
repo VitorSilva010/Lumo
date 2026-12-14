@@ -37,8 +37,8 @@
         if (pendingTip && pendingTip.game === game && typeof say === 'function') {
           say('Enquanto ' + game + ' abre: ' + pendingTip.tip, 9000, true);
           if (localStorage.getItem('lumo_voice_tips') === '1') {
-            const played = await window.LumoVoiceTip?.('game-' + game.toLowerCase().replace(/[^a-z0-9]+/g, '-'), pendingTip.tip);
-            if (!played && typeof speakText === 'function') speakText(pendingTip.tip);
+            Promise.resolve(window.LumoVoiceTip?.('game-' + game.toLowerCase().replace(/[^a-z0-9]+/g, '-'), pendingTip.tip))
+              .then((played) => { if (!played && typeof speakText === 'function') speakText(pendingTip.tip); });
           }
         }
       });
