@@ -20,7 +20,14 @@
     { id: 'minimal', label: 'Minimal', pro: false, svg: S('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>') },
     { id: 'cyber',   label: 'Cyber',   pro: true,  svg: S('<polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/>') },
     { id: 'retro',   label: '8-bit',   pro: true,  svg: S('<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h4M9 10v4"/><circle cx="15.5" cy="11" r="0.9" fill="currentColor" stroke="none"/><circle cx="17.5" cy="13" r="0.9" fill="currentColor" stroke="none"/>') },
-    { id: 'aurora',  label: 'Aurora',  pro: true,  svg: S('<path d="M3 16c2.5-6 5.5-8 9-4s6.5 2 9-4"/><path d="M4 19c3-3.5 6-4.5 9-2s5 1.5 7-2"/>') }
+    { id: 'aurora',  label: 'Aurora',  pro: true,  svg: S('<path d="M3 16c2.5-6 5.5-8 9-4s6.5 2 9-4"/><path d="M4 19c3-3.5 6-4.5 9-2s5 1.5 7-2"/>') },
+    // Migradas do antigo Estúdio (lumo-alive-pro.js): mesmos IDs salvos em
+    // lumo_capsule_skin, agora com um dono só — nada se perde na troca.
+    { id: 'sakura',        label: 'Sakura',        pro: false, svg: S('<circle cx="12" cy="12" r="7.5"/><path d="M12 5v14M5 12h14"/>') },
+    { id: 'obsidian-gold', label: 'Obsidian Gold', pro: true,  svg: S('<polygon points="12 3 20 12 12 21 4 12"/>') },
+    { id: 'prisma',        label: 'Prisma Holo',   pro: true,  svg: S('<polygon points="12 3 21 19 3 19"/><path d="M12 3v16"/>') },
+    { id: 'matrix',        label: 'Matrix CRT',    pro: true,  svg: S('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9v6M12 8v8M16 10v4"/>') },
+    { id: 'vaporwave',     label: 'Vaporwave',     pro: true,  svg: S('<circle cx="12" cy="11" r="6"/><path d="M4 19h16M6 22h12"/>') }
   ];
 
   const EYE_STYLES = [
@@ -28,7 +35,9 @@
     { id: 'kawaii',  label: 'Kawaii',   pro: false, svg: S('<circle cx="8" cy="12" r="3.4" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="3.4" fill="currentColor" stroke="none"/><circle cx="7" cy="10.8" r="1.1" fill="#0b0d14" stroke="none"/><circle cx="15" cy="10.8" r="1.1" fill="#0b0d14" stroke="none"/>') },
     { id: 'minimal', label: 'Minimal',  pro: false, svg: S('<circle cx="8.2" cy="12" r="2.2" fill="currentColor" stroke="none"/><circle cx="15.8" cy="12" r="2.2" fill="currentColor" stroke="none"/>') },
     { id: 'pixel',   label: 'Pixel',    pro: true,  svg: S('<rect x="6" y="8" width="4.5" height="8" rx="0.6" fill="currentColor" stroke="none"/><rect x="13.5" y="8" width="4.5" height="8" rx="0.6" fill="currentColor" stroke="none"/>') },
-    { id: 'visor',   label: 'Visor',    pro: true,  svg: S('<rect x="4" y="10" width="6.5" height="4" rx="1.8" fill="currentColor" stroke="none"/><rect x="13.5" y="10" width="6.5" height="4" rx="1.8" fill="currentColor" stroke="none"/>') }
+    { id: 'visor',   label: 'Visor',    pro: true,  svg: S('<rect x="4" y="10" width="6.5" height="4" rx="1.8" fill="currentColor" stroke="none"/><rect x="13.5" y="10" width="6.5" height="4" rx="1.8" fill="currentColor" stroke="none"/>') },
+    // 'cyber' vinha do seletor antigo em index.html/app.js (grátis lá).
+    { id: 'cyber',   label: 'Cyber',    pro: false, svg: S('<rect x="4" y="9" width="16" height="6" rx="2"/><path d="M8 12h8"/>') }
   ];
 
   function hasPro() {
@@ -38,6 +47,7 @@
   let currentCapsule = localStorage.getItem('lumo_capsule_skin') || 'default';
   if (!CAPSULE_SKINS.some((s) => s.id === currentCapsule)) currentCapsule = 'default';
   let currentEyes = localStorage.getItem('lumo_eyestyle') || 'classic';
+  if (!EYE_STYLES.some((e) => e.id === currentEyes)) currentEyes = 'classic';
 
   function upgradeAccessoryIcons() {
     document.querySelectorAll('.skin-grid .skin-btn').forEach((btn) => {
@@ -60,11 +70,19 @@
       if (typeof playChirp === 'function') playChirp(420, 320, 0.12);
       return;
     }
-    CAPSULE_SKINS.forEach((s) => document.body.classList.remove('capsule-' + s.id));
-    if (spec.id !== 'default') document.body.classList.add('capsule-' + spec.id);
+    const pill = document.getElementById('lumo-pill');
+    CAPSULE_SKINS.forEach((s) => {
+      document.body.classList.remove('capsule-' + s.id);
+      pill?.classList.remove('skin-' + s.id);
+    });
+    if (spec.id !== 'default') {
+      document.body.classList.add('capsule-' + spec.id);
+      pill?.classList.add('skin-' + spec.id);
+    }
     currentCapsule = spec.id;
     localStorage.setItem('lumo_capsule_skin', spec.id);
     syncButtons();
+    window.dispatchEvent(new CustomEvent('lumo-capsule-skin', { detail: spec.id }));
     if (announce) {
       if (typeof hopPill === 'function') hopPill();
       if (typeof playChirp === 'function') playChirp(520, 780, 0.12);
@@ -81,6 +99,7 @@
     }
     currentEyes = spec.id;
     localStorage.setItem('lumo_eyestyle', spec.id);
+    window.dispatchEvent(new CustomEvent('lumo-eyestyle', { detail: spec.id }));
     if (typeof restoreIdleExpression === 'function') restoreIdleExpression();
     else {
       const face = document.getElementById('lumo-face');
@@ -99,6 +118,10 @@
     });
     document.querySelectorAll('.cs-eye-btn').forEach((b) => {
       b.classList.toggle('active-btn', b.dataset.id === currentEyes);
+    });
+    // Seletor antigo (index.html) reflete a mesma escolha.
+    document.querySelectorAll('.eye-style-btn[data-style]').forEach((b) => {
+      b.classList.toggle('active-btn', b.dataset.style === currentEyes);
     });
   }
 
@@ -137,7 +160,11 @@
 
   window.LumoCapsuleSkins = {
     setCapsule: (id) => applyCapsuleSkin(id, true),
-    setEyes: (id) => applyEyeStyle(id, true)
+    setEyes: (id) => applyEyeStyle(id, true),
+    getCapsule: () => currentCapsule,
+    getEyes: () => currentEyes,
+    capsuleSkins: CAPSULE_SKINS.map(({ id, label, pro }) => ({ id, label, pro })),
+    eyeStyles: EYE_STYLES.map(({ id, label, pro }) => ({ id, label, pro }))
   };
 
   if (CAPSULE_SKINS.find((s) => s.id === currentCapsule)?.pro && !hasPro()) currentCapsule = 'default';
@@ -146,6 +173,7 @@
     localStorage.setItem('lumo_eyestyle', 'classic');
   }
   applyCapsuleSkin(currentCapsule, false);
+  applyEyeStyle(currentEyes, false);
   mountUI();
   setTimeout(mountUI, 400);
 })();

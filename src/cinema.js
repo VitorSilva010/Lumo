@@ -1,5 +1,19 @@
 window.cinemaPlaying = false;
 let cinemaTimers = [];
+let cinemaFinishing = false;
+
+function onCinemaSkipClick() { finishArrivalCinema(); }
+function onCinemaSkipKey(ev) {
+  if (ev.key === 'Escape') { ev.preventDefault(); finishArrivalCinema(); }
+}
+function armCinemaSkip() {
+  document.getElementById('cinema-stage')?.addEventListener('click', onCinemaSkipClick);
+  window.addEventListener('keydown', onCinemaSkipKey, true);
+}
+function disarmCinemaSkip() {
+  document.getElementById('cinema-stage')?.removeEventListener('click', onCinemaSkipClick);
+  window.removeEventListener('keydown', onCinemaSkipKey, true);
+}
 
 function playCinemaSfx(kind) {
   if (typeof voiceMode !== 'undefined' && voiceMode === 'mute') return;
@@ -54,6 +68,8 @@ async function replayArrivalCinema() {
 async function playArrivalCinema() {
   if (window.cinemaPlaying || (typeof isShuttingDown !== 'undefined' && isShuttingDown)) return;
   window.cinemaPlaying = true;
+  cinemaFinishing = false;
+  armCinemaSkip();
   cinemaTimers.forEach(clearTimeout);
   cinemaTimers = [];
 
@@ -69,6 +85,10 @@ async function playArrivalCinema() {
   const face = document.getElementById('cine-face');
   const ring = document.getElementById('impact-ring');
   const bubble = document.getElementById('cinema-bubble');
+  if (!stage || !ship || !beam || !cap || !face || !ring || !bubble) {
+    await finishArrivalCinema();
+    return;
+  }
 
   ship.className = '';
   beam.className = '';
@@ -170,6 +190,9 @@ async function playArrivalCinema() {
 }
 
 async function finishArrivalCinema() {
+  if (cinemaFinishing) return;
+  cinemaFinishing = true;
+  disarmCinemaSkip();
   cinemaTimers.forEach(clearTimeout);
   cinemaTimers = [];
   window.cinemaPlaying = false;

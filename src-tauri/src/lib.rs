@@ -226,7 +226,8 @@ fn start_drag(window: tauri::WebviewWindow) {
 }
 
 #[tauri::command]
-fn quit_app(app: tauri::AppHandle) {
+fn quit_app(window: tauri::WebviewWindow, app: tauri::AppHandle) {
+    if ensure_main_window(&window).is_err() { return; }
     app.exit(0);
 }
 
@@ -267,7 +268,8 @@ async fn check_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, Strin
 }
 
 #[tauri::command]
-async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+async fn install_update(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
+    ensure_main_window(&window)?;
     if is_msix_packaged() {
         return Ok(());
     }
@@ -283,7 +285,8 @@ async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn open_external_url(url: String) -> Result<(), String> {
+fn open_external_url(window: tauri::WebviewWindow, url: String) -> Result<(), String> {
+    ensure_internal_window(&window)?;
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err("URL inválida.".to_string());
     }
@@ -399,7 +402,8 @@ fn send_media_key(action: &str) {
 fn send_media_key(_action: &str) {}
 
 #[tauri::command]
-fn get_clipboard_text() -> Option<String> {
+fn get_clipboard_text(window: tauri::WebviewWindow) -> Option<String> {
+    ensure_main_window(&window).ok()?;
     let mut cb = arboard::Clipboard::new().ok()?;
     let text = cb.get_text().ok()?;
     let trimmed = text.trim();
@@ -411,13 +415,17 @@ fn get_clipboard_text() -> Option<String> {
 }
 
 #[tauri::command]
-fn set_clipboard_text(text: String) -> Result<(), String> {
+fn set_clipboard_text(window: tauri::WebviewWindow, text: String) -> Result<(), String> {
+    ensure_internal_window(&window)?;
+    if text.chars().count() > 100_000 { return Err("Texto grande demais para a área de transferência.".to_string()); }
     let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
     cb.set_text(text).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn save_file_bytes(filename: String, bytes: Vec<u8>) -> Result<String, String> {
+fn save_file_bytes(window: tauri::WebviewWindow, filename: String, bytes: Vec<u8>) -> Result<String, String> {
+    ensure_main_window(&window)?;
+    if bytes.len() > 50 * 1024 * 1024 { return Err("Arquivo grande demais (limite de 50 MB).".to_string()); }
     let safe_name: String = filename
         .chars()
         .map(|c| match c {
@@ -435,13 +443,29 @@ fn save_file_bytes(filename: String, bytes: Vec<u8>) -> Result<String, String> {
     dir.push("Lumo_Arquivos");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
-    let mut target = dir;
-    target.push(if safe_name.is_empty() {
-        "arquivo_lumo.bin".to_string()
-    } else {
-        safe_name
-    });
-
+    let stem = safe_name.trim().trim_end_matches('.').to_string();
+    let base_name = if stem.is_empty() || stem == "." || stem == ".." { "arquivo_lumo.bin".to_string() } else { stem };
+    let lower = base_name.to_ascii_lowercase();
+    let ext = lower.rsplit('.').next().unwrap_or("");
+    if matches!(ext, "exe" | "bat" | "cmd" | "ps1" | "lnk" | "msi" | "com" | "scr" | "vbs" | "js" | "jar" | "dll") {
+        return Err("Tipo de arquivo não permitido.".to_string());
+    }
+    let stem_only = lower.split('.').next().unwrap_or("");
+    if matches!(stem_only, "con" | "prn" | "aux" | "nul" | "com1" | "com2" | "com3" | "com4" | "com5" | "com6" | "com7" | "com8" | "com9" | "lpt1" | "lpt2" | "lpt3" | "lpt4" | "lpt5" | "lpt6" | "lpt7" | "lpt8" | "lpt9") {
+        return Err("Nome de arquivo reservado do Windows.".to_string());
+    }
+    let mut target = dir.clone();
+    target.push(&base_name);
+    if target.exists() {
+        let (name, extension) = match base_name.rsplit_once('.') {
+            Some((n, e)) if !n.is_empty() => (n.to_string(), format!(".{}", e)),
+            _ => (base_name.clone(), String::new()),
+        };
+        for i in 1..1000 {
+            let candidate = dir.join(format!("{} ({}){}", name, i, extension));
+            if !candidate.exists() { target = candidate; break; }
+        }
+    }
     fs::write(&target, bytes).map_err(|e| e.to_string())?;
     Ok(target.to_string_lossy().to_string())
 }
@@ -475,6 +499,15 @@ fn ensure_main_window(window: &tauri::WebviewWindow) -> Result<(), String> {
         Ok(())
     } else {
         Err("Comando permitido apenas na janela principal do Lumo.".to_string())
+    }
+}
+
+/// Janelas internas do Lumo (nunca as webviews externas lv-stage/youtube_login).
+fn ensure_internal_window(window: &tauri::WebviewWindow) -> Result<(), String> {
+    if matches!(window.label(), "main" | "lv-sidebar" | "watch_party") {
+        Ok(())
+    } else {
+        Err("Comando permitido apenas nas janelas internas do Lumo.".to_string())
     }
 }
 
@@ -539,7 +572,8 @@ fn get_autostart() -> bool {
 }
 
 #[tauri::command]
-fn set_autostart(enabled: bool) -> Result<bool, String> {
+fn set_autostart(window: tauri::WebviewWindow, enabled: bool) -> Result<bool, String> {
+    ensure_main_window(&window)?;
     toggle_autostart_win(enabled)
 }
 
@@ -900,13 +934,14 @@ fn get_machine_id() -> String {
 }
 
 #[tauri::command]
-async fn activate_license(key: String) -> Result<String, String> {
+async fn activate_license(window: tauri::WebviewWindow, key: String) -> Result<String, String> {
+    ensure_main_window(&window)?;
     let clean_key = key.trim().to_uppercase();
     if clean_key.is_empty() {
         return Err("Digite sua chave de licença.".to_string());
     }
     let machine_id = get_machine_id();
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
     let res = client
         .post("https://lumo-ai.sivavieiravitor.workers.dev/activate")
         .header("X-Lumo-Client", "lumo-desktop-v1")
@@ -918,6 +953,9 @@ async fn activate_license(key: String) -> Result<String, String> {
         .await
         .map_err(|e| format!("Sem conexão para validar a chave: {}", e))?;
 
+    if !res.status().is_success() {
+        return Err(format!("Servidor de licenças respondeu {}.", res.status()));
+    }
     let json: serde_json::Value = res
         .json()
         .await
@@ -939,6 +977,7 @@ async fn activate_license(key: String) -> Result<String, String> {
 #[tauri::command]
 fn save_api_key(window: tauri::WebviewWindow, provider: String, api_key: String) -> Result<(), String> {
     ensure_main_window(&window)?;
+    if !matches!(provider.as_str(), "gemini" | "twitch_auth") { return Err("Provedor não permitido.".to_string()); }
     let entry = Entry::new("lumo-assistant", &provider).map_err(|e| e.to_string())?;
     entry.set_password(&api_key).map_err(|e| e.to_string())
 }
@@ -959,6 +998,7 @@ fn get_api_key(window: tauri::WebviewWindow, provider: String) -> Result<Option<
 #[tauri::command]
 fn delete_api_key(window: tauri::WebviewWindow, provider: String) -> Result<(), String> {
     ensure_main_window(&window)?;
+    if !matches!(provider.as_str(), "gemini" | "twitch_auth") { return Err("Provedor não permitido.".to_string()); }
     let entry = Entry::new("lumo-assistant", &provider).map_err(|e| e.to_string())?;
     let _ = entry.delete_credential();
     Ok(())
@@ -1005,7 +1045,8 @@ struct AgentFileItem {
 }
 
 #[tauri::command]
-fn agent_launch_app(target: String) -> Result<String, String> {
+fn agent_launch_app(window: tauri::WebviewWindow, target: String) -> Result<String, String> {
+    ensure_main_window(&window)?;
     let raw = target.trim().to_lowercase();
     if raw.is_empty() {
         return Err("Informe qual aplicativo abrir.".to_string());
@@ -1058,7 +1099,8 @@ fn agent_launch_app(target: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn agent_pc_action(action: String) -> Result<String, String> {
+fn agent_pc_action(window: tauri::WebviewWindow, action: String) -> Result<String, String> {
+    ensure_main_window(&window)?;
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -1145,7 +1187,8 @@ fn agent_pc_action(action: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn agent_list_files(folder: String, query: Option<String>) -> Result<Vec<AgentFileItem>, String> {
+fn agent_list_files(window: tauri::WebviewWindow, folder: String, query: Option<String>) -> Result<Vec<AgentFileItem>, String> {
+    ensure_main_window(&window)?;
     let profile = std::env::var("USERPROFILE").map_err(|_| "Pasta do usuário indisponível.".to_string())?;
     let sub = match folder.trim().to_lowercase().as_str() {
         "documents" | "documentos" => "Documents",
@@ -1286,11 +1329,13 @@ fn agent_move_to_trash(window: tauri::WebviewWindow, path: String) -> Result<Str
 
 #[tauri::command]
 async fn open_lumo_stream_window(
+    window: tauri::WebviewWindow,
     app: tauri::AppHandle,
     url: String,
     title: String,
     collapsed: Option<bool>,
 ) -> Result<(), String> {
+    ensure_internal_window(&window)?;
     let trimmed = url.trim().to_string();
     if !trimmed.starts_with("https://") {
         return Err("Apenas links HTTPS são suportados no Lumo Video.".to_string());
@@ -1376,7 +1421,8 @@ async fn open_lumo_stream_window(
 }
 
 #[tauri::command]
-fn navigate_lumo_stream(app: tauri::AppHandle, url: String, title: String) -> Result<(), String> {
+fn navigate_lumo_stream(window: tauri::WebviewWindow, app: tauri::AppHandle, url: String, title: String) -> Result<(), String> {
+    ensure_internal_window(&window)?;
     let trimmed = url.trim().to_string();
     if !trimmed.starts_with("https://") {
         return Err("Apenas links HTTPS são suportados.".to_string());
@@ -1548,10 +1594,13 @@ fn get_app_version() -> String {
 
 #[tauri::command]
 async fn ask_gemini(
+    window: tauri::WebviewWindow,
     prompt: String,
     user_name: Option<String>,
     history: Option<Vec<AiChatTurn>>,
 ) -> Result<String, String> {
+    ensure_main_window(&window)?;
+    let prompt: String = prompt.chars().take(8000).collect();
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(24))
         .build()

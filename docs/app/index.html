@@ -998,7 +998,7 @@
     // Identidade única do Lumo Ping (Amigos + Salas)
     let myPingId = localStorage.getItem('lm_ping_uid');
     if (!myPingId) {
-      myPingId = 'm_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      myPingId = 'm_' + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
       localStorage.setItem('lm_ping_uid', myPingId);
     }
     let myTag = localStorage.getItem('lm_ping_tag') || '';
@@ -1074,8 +1074,9 @@
     }
 
     function esc(s) {
-      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
+    function safeColor(c, fallback) { return /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : (fallback || 'var(--accent)'); }
     function fmtTime(ts) {
       try { return new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); } catch (_) { return ''; }
     }
@@ -1287,7 +1288,7 @@
     async function pollSync() {
       if (!pairToken || document.visibilityState !== 'visible') return;
       try {
-        const res = await fetch(`${API_BASE}/sync?token=${encodeURIComponent(pairToken)}`);
+        const res = await fetch(`${API_BASE}/sync`, { headers: { 'x-lumo-pair': pairToken } });
         if (!res.ok) return;
         const data = await res.json();
         if (Array.isArray(data.tasks) && (data.tasksUpdatedAt || 0) > lastTasksTs) {
@@ -1614,11 +1615,11 @@
       feed.innerHTML = dmMsgs.map((m) => {
         const isMe = m.sender_uid === myPingId;
         if (m.kind === 'nudge') {
-          return `<div class="msg nudge"><strong style="color:${esc(m.sender_color)}">${esc(m.sender_name)}</strong> ${esc(m.body)} <span style="font-size:10px; color:var(--muted);">${fmtTime(m.created_at)}</span></div>`;
+          return `<div class="msg nudge"><strong style="color:${safeColor(m.sender_color)}">${esc(m.sender_name)}</strong> ${esc(m.body)} <span style="font-size:10px; color:var(--muted);">${fmtTime(m.created_at)}</span></div>`;
         }
         return `<div class="msg ${isMe ? 'me' : ''}">
           <div class="msg-head">
-            <strong style="color:${isMe ? 'var(--accent)' : esc(m.sender_color)}">${isMe ? 'Você' : esc(m.sender_name)}</strong>
+            <strong style="color:${isMe ? 'var(--accent)' : safeColor(m.sender_color)}">${isMe ? 'Você' : esc(m.sender_name)}</strong>
             <span style="color:var(--muted);">${fmtTime(m.created_at)}</span>
           </div>
           <div>${esc(m.body)}</div>
@@ -1907,11 +1908,11 @@
       feed.innerHTML = pingMsgs.map((m) => {
         const isMe = m.sender_id === myPingId;
         if (m.kind === 'nudge') {
-          return `<div class="msg nudge"><strong style="color:${esc(m.sender_color)}">${esc(m.sender_name)}</strong> ${esc(m.body)} <span style="font-size:10px; color:var(--muted);">${fmtTime(m.created_at)}</span></div>`;
+          return `<div class="msg nudge"><strong style="color:${safeColor(m.sender_color)}">${esc(m.sender_name)}</strong> ${esc(m.body)} <span style="font-size:10px; color:var(--muted);">${fmtTime(m.created_at)}</span></div>`;
         }
         return `<div class="msg ${isMe ? 'me' : ''}">
           <div class="msg-head">
-            <strong style="color:${isMe ? 'var(--accent)' : esc(m.sender_color)}">${isMe ? 'Você' : esc(m.sender_name)}</strong>
+            <strong style="color:${isMe ? 'var(--accent)' : safeColor(m.sender_color)}">${isMe ? 'Você' : esc(m.sender_name)}</strong>
             <span style="color:var(--muted);">${fmtTime(m.created_at)}</span>
           </div>
           <div>${esc(m.body)}</div>
@@ -2039,7 +2040,7 @@
         return;
       }
       try {
-        const res = await fetch(`${API_BASE}/pocket?token=${encodeURIComponent(pairToken)}`);
+        const res = await fetch(`${API_BASE}/pocket`, { headers: { 'x-lumo-pair': pairToken } });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         pocketItems = Array.isArray(data.items) ? data.items : [];
@@ -2057,22 +2058,22 @@
       }
       list.innerHTML = pocketItems.map((it) => {
         const origin = it.source === 'pc' ? 'Do PC' : 'Do Celular';
-        const isImg = it.kind === 'file' && String(it.mime || '').startsWith('image/') && String(it.content || '').startsWith('data:');
+        const isImg = it.kind === 'file' && /^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=\s]+$/.test(String(it.content || ''));
         const preview = isImg
-          ? `<img class="pocket-img" src="${it.content}" alt="${esc(it.name)}" />`
+          ? `<img class="pocket-img" src="${esc(it.content)}" alt="${esc(it.name)}" />`
           : (it.kind !== 'file' ? `<div class="pocket-preview">${esc(it.content)}</div>` : '');
         const actionBtn = it.kind === 'file'
-          ? `<button type="button" class="btn sm primary" onclick="downloadPocketItem(${it.id})">Baixar</button>`
+          ? `<button type="button" class="btn sm primary" onclick="downloadPocketItem(${Number(it.id) || 0})">Baixar</button>`
           : (it.kind === 'url'
-              ? `<button type="button" class="btn sm primary" onclick="openPocketItem(${it.id})">Abrir</button><button type="button" class="btn sm" onclick="copyPocketItem(${it.id})">Copiar</button>`
-              : `<button type="button" class="btn sm primary" onclick="copyPocketItem(${it.id})">Copiar</button>`);
+              ? `<button type="button" class="btn sm primary" onclick="openPocketItem(${Number(it.id) || 0})">Abrir</button><button type="button" class="btn sm" onclick="copyPocketItem(${Number(it.id) || 0})">Copiar</button>`
+              : `<button type="button" class="btn sm primary" onclick="copyPocketItem(${Number(it.id) || 0})">Copiar</button>`);
         return `<div class="pocket-item">
           <div class="pocket-top">
             <div style="min-width:0; flex:1;">
               <div class="pocket-name">${esc(it.name)}</div>
               <div class="pocket-meta">${origin} · ${fmtBytes(it.size || 0)} · ${fmtTime(it.created_at)}</div>
             </div>
-            <button type="button" class="del" onclick="deletePocketItem(${it.id})">×</button>
+            <button type="button" class="del" onclick="deletePocketItem(${Number(it.id) || 0})">×</button>
           </div>
           ${preview}
           <div class="row">${actionBtn}</div>
@@ -2149,7 +2150,7 @@
     }
     async function deletePocketItem(id) {
       if (!pairToken) return;
-      await fetch(`${API_BASE}/pocket?token=${encodeURIComponent(pairToken)}&id=${id}`, { method: 'DELETE' }).catch(() => {});
+      await fetch(`${API_BASE}/pocket?id=${Number(id) || 0}`, { method: 'DELETE', headers: { 'x-lumo-pair': pairToken } }).catch(() => {});
       pocketItems = pocketItems.filter((x) => x.id !== id);
       renderPocketList();
     }

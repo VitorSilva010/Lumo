@@ -99,7 +99,7 @@
 
   // Helpers
   function esc(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function fmtTime(ts) {
     try { return new Date(ts || Date.now()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
@@ -143,7 +143,7 @@
     { id: 'star', label: 'Brilhou', svg: (c) => `<svg viewBox="0 0 80 80" fill="none"><path d="M40 10l7.5 18.5L67 31l-15 13 4.5 19.5L40 53 23.5 63.5 28 44 13 31l19.5-2.5L40 10Z" fill="${c||'#f6b974'}" stroke="#fff" stroke-width="2"/></svg>` },
     { id: 'wave', label: 'Salve!', svg: (c) => pillBase(c, '<circle cx="29" cy="39" r="4.5" fill="__C__"/><circle cx="51" cy="39" r="4.5" fill="__C__"/><path d="M35 47c2 2.6 8 2.6 10 0" stroke="__C__" stroke-width="2.6" stroke-linecap="round"/>') }
   ];
-  const renderSticker = (id, col) => (STICKERS.find((s) => s.id === id) || STICKERS[0]).svg(col);
+  const renderSticker = (id, col) => (STICKERS.find((s) => s.id === id) || STICKERS[0]).svg(/^#[0-9a-fA-F]{6}$/.test(col || '') ? col : '#f6b974');
 
   // === AUDIO ANALYSER (DETECTA QUEM ESTÁ FALANDO) ===
   function createAnalyser(stream) {
@@ -604,7 +604,7 @@
       const init = (p.name || '?').trim().charAt(0).toUpperCase();
       return `
         <div class="wp-peer-chip ${speaking ? 'speaking' : ''}">
-          <span class="wp-peer-av" style="background:${esc(p.color || '#f6b974')}">${esc(init)}</span>
+          <span class="wp-peer-av" style="background:${/^#[0-9a-fA-F]{6}$/.test(p.color || '') ? p.color : '#f6b974'}">${esc(init)}</span>
           <span>${esc(p.name)}${isMe ? ' (você)' : ''}</span>
           ${isSharing ? '<span class="wp-peer-tag">TELA</span>' : ''}
           ${micOn ? '<span class="wp-peer-tag" style="color:#4ade80;background:rgba(34,197,94,.16);">MIC</span>' : ''}
@@ -630,7 +630,7 @@
         content = `<div class="wp-stk-msg">${renderSticker(sid, m.sender_color)}</div>`;
       } else if (m.kind === 'image' || bodyStr.startsWith('::img:')) {
         const rawImg = bodyStr.replace(/^::img:/, '').trim();
-        const url = rawImg.startsWith('https://lumo-ai.sivavieiravitor.workers.dev/chat/img/') ? rawImg : '';
+        const url = /^https:\/\/lumo-ai\.sivavieiravitor\.workers\.dev\/chat\/img\/[A-Za-z0-9._\/-]+$/.test(rawImg) ? rawImg : '';
         content = url ? `<div class="wp-img-msg" data-wp-zoom="${esc(url)}"><img src="${esc(url)}" alt="Imagem" loading="lazy" /></div>` : '<div class="wp-msg-bubble">[Imagem bloqueada]</div>';
       } else {
         content = `<div class="wp-msg-bubble">${esc(bodyStr)}</div>`;

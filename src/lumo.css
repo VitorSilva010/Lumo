@@ -177,7 +177,8 @@ svg.ic-lg { width: 18px; height: 18px; }
   transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 #speech-bubble.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
-#speech-bubble.clickable { pointer-events: auto; cursor: pointer; border-color: var(--accent); }
+#speech-bubble.show.clickable { pointer-events: auto; cursor: pointer; border-color: var(--accent); }
+#speech-bubble:not(.show) { pointer-events: none !important; }
 
 /* === PAINEL === */
 #panel {
@@ -4017,7 +4018,16 @@ body.reduced-motion .view.active {
 .view { contain: layout style; }
 .card { content-visibility: auto; contain-intrinsic-size: auto 120px; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  /* Sem flashing: animação desligada, não acelerada (infinite a 0.01ms pisca). */
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after {
+  animation: none !important;
+  transition-duration: 0.08s !important;
 }
 
 /* ===== download-hud.css ===== */

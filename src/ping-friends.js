@@ -108,7 +108,7 @@
   };
 
   function esc(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function isRealId(id) {
     const n = Number(id);
@@ -372,7 +372,7 @@
       const confirming = confirmRemoveUid === f.uid;
 
       pane.innerHTML = `
-        <div class="pf-dm-shell" data-chat-theme="${esc(getChatTheme(f.room_code))}" style="--friend-col:${esc(f.color || '#4ade80')};">
+        <div class="pf-dm-shell" data-chat-theme="${esc(getChatTheme(f.room_code))}" style="--friend-col:${/^#[0-9a-fA-F]{6}$/.test(f.color || '') ? f.color : '#4ade80'};">
           <div class="pf-dm-head">
             <div class="pf-dm-head-left">
               <button type="button" class="pf-icon-btn" title="Voltar" onclick="LumoFriends.closeDm()">${IC.back}</button>
@@ -451,8 +451,8 @@
               <div class="pf-sub">${esc(r.tag)} quer te adicionar</div>
             </div>
             <div style="display:flex; gap:5px;">
-              <button type="button" class="pf-add-btn" style="padding:5px 10px;" onclick="LumoFriends.respond(${r.id}, true)">Aceitar</button>
-              <button type="button" class="pf-icon-btn danger" onclick="LumoFriends.respond(${r.id}, false)">×</button>
+              <button type="button" class="pf-add-btn" style="padding:5px 10px;" onclick="LumoFriends.respond(${Number(r.id) || 0}, true)">Aceitar</button>
+              <button type="button" class="pf-icon-btn danger" onclick="LumoFriends.respond(${Number(r.id) || 0}, false)">×</button>
             </div>
           </div>`).join('')
       : '';

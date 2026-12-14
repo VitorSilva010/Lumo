@@ -106,6 +106,7 @@
       clearTimeout(activeTriviaClearTimer);
       activeTriviaClearTimer = setTimeout(() => {
         activeTriviaMedia = null;
+        bubble.classList.remove('clickable');
         bubble.title = '';
       }, 7300);
     }

@@ -134,7 +134,7 @@
 
   // === 3. PACOTE DE FIGURINHAS SVG REAPROVEITÁVEL (LUMO PING + WATCH PARTY v4.0) ===
   function pillBase(color, innerSvg) {
-    const c = /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : 'var(--accent, #f6b974)';
+    const c = /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#f6b974';
     return `<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
       <rect x="8" y="20" width="64" height="40" rx="20" fill="#10131e" stroke="${c}" stroke-width="3.2"/>
       ${innerSvg.replace(/__C__/g, c)}
@@ -268,7 +268,7 @@
 
   function renderStickerSvg(id, color) {
     const found = STICKERS.find((s) => s.id === id) || STICKERS[0];
-    return found.svg(color);
+    return found.svg(/^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#f6b974');
   }
 
   // === 4. COMPRESSÃO WEBP NO CLIENTE + UPLOAD PRO WORKER ===

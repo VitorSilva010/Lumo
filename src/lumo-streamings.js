@@ -34,6 +34,7 @@
   };
 
   window.openLumoStreaming = async function openLumoStreaming(url, title, forceCollapsed) {
+    if (!url) return;
     try { localStorage.setItem('lumo_stream_last', JSON.stringify({ url, title: title || 'Streaming', at: Date.now() })); } catch (_) {}
     const collapsed = typeof forceCollapsed === 'boolean'
       ? forceCollapsed
@@ -118,9 +119,15 @@
         else if (typeof say === 'function') say('Nenhum streaming aberto ainda.', 2400, true);
       } catch (_) {}
     });
+    card.querySelector('#lv-search-input')?.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      card.querySelector('#lv-search-btn')?.click();
+    });
     card.addEventListener('click', (ev) => {
       const btn = ev.target.closest('.lv-stream-btn');
-      if (!btn) return;
+      // Buscar/Continuar têm handler próprio; só tiles (com data-url) abrem aqui.
+      if (!btn || !btn.dataset.url) return;
       window.openLumoStreaming(btn.dataset.url, btn.dataset.name);
     });
     return true;

@@ -158,22 +158,25 @@
     { id: 'vaporwave',     name: 'Vaporwave',     pro: true,  swatch: 'linear-gradient(135deg,#4c1d95,#ec4899,#22d3ee)' }
   ];
 
-  let activeSkin = localStorage.getItem('lumo_capsule_skin') || 'default';
+  // Dono único de lumo_capsule_skin: capsule-skins.js. Aqui só delega/lê.
+  let activeSkin = window.LumoCapsuleSkins?.getCapsule?.()
+    || localStorage.getItem('lumo_capsule_skin') || 'default';
   function applySkin(skinId, silent = false) {
     const def = SKINS.find((s) => s.id === skinId) || SKINS[0];
     if (def.pro && !isPro()) {
       if (!silent) promptUpgrade(`Skin ${def.name}`);
       return false;
     }
-    SKINS.forEach((s) => pill.classList.remove('skin-' + s.id));
-    activeSkin = def.id;
-    if (def.id !== 'default') pill.classList.add('skin-' + def.id);
-    localStorage.setItem('lumo_capsule_skin', def.id);
+    if (window.LumoCapsuleSkins?.setCapsule) window.LumoCapsuleSkins.setCapsule(def.id);
+    activeSkin = window.LumoCapsuleSkins?.getCapsule?.() || def.id;
     if (!silent && typeof say === 'function') say(`Skin ${def.name} aplicada ✓`, 1800, true);
     renderStudioUI();
     return true;
   }
-  applySkin(activeSkin, true);
+  window.addEventListener('lumo-capsule-skin', (ev) => {
+    activeSkin = ev.detail || 'default';
+    renderStudioUI();
+  });
 
   // === 3. MODO KARAOKÊ NA CÁPSULA (PRO) ===
   let karaokeEnabled = localStorage.getItem('lumo_pro_karaoke') === 'true';
@@ -298,6 +301,11 @@
     { id: 'short',   icon: ALP_IC.short, label: 'Curto',   pro: true,  instr: '[Perfil Resumo Curto: responda no máximo em 3 tópicos ultra diretos, sem enrolação.]\n\n' },
     { id: 'en',      icon: ALP_IC.en,    label: 'Inglês',  pro: true,  instr: '[Perfil Professor de Inglês: corrija erros, mostre a forma natural e traduza brevemente.]\n\n' }
   ];
+  // Chave canônica: lumo_ai_persona. Migra a antiga lumo_pro_persona.
+  if (!localStorage.getItem('lumo_ai_persona') && localStorage.getItem('lumo_pro_persona')) {
+    localStorage.setItem('lumo_ai_persona', localStorage.getItem('lumo_pro_persona'));
+  }
+  localStorage.removeItem('lumo_pro_persona');
   let activePersona = localStorage.getItem('lumo_ai_persona') || 'default';
   if (!isPro()) activePersona = 'default';
 

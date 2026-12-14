@@ -221,7 +221,9 @@ function hopPill() {
 
 function setExpression(type) {
   const face = document.getElementById('lumo-face');
-  const style = localStorage.getItem('lumo_eyestyle') || 'classic';
+  const _eyeKnown = ['classic', 'kawaii', 'minimal', 'pixel', 'visor', 'cyber'];
+  const _eyeSaved = localStorage.getItem('lumo_eyestyle') || 'classic';
+  const style = _eyeKnown.includes(_eyeSaved) ? _eyeSaved : 'classic';
   face.className = 'face style-' + style;
   if (type !== 'normal') face.classList.add(type);
   if (type === 'sleepy') setEmote('zZz');
@@ -1048,7 +1050,8 @@ async function executePrompt(prompt) {
     try { /* V395_AI_PERSONA_BRIDGE */
       let promptToSend = prompt;
       if (isPro) {
-        const _pKey = localStorage.getItem('lumo_pro_persona') || 'default';
+        const _pKey = localStorage.getItem('lumo_ai_persona')
+          || localStorage.getItem('lumo_pro_persona') || 'default';
         const _pMap = {
           dev: '[Responda como engenheiro de software sênior: direto, técnico e com código limpo quando ajudar]\n\n',
           study: '[Explique de forma didática para estudos, com tópicos claros e um exemplo prático]\n\n',
@@ -1161,11 +1164,21 @@ function setTheme(name, el, proOnly = false) {
   localStorage.setItem('lumo_theme', name);
 }
 function setEyeStyle(style, btnEl) {
+  // Dono único de lumo_eyestyle: capsule-skins.js (quando já carregou).
+  if (window.LumoCapsuleSkins?.setEyes) {
+    window.LumoCapsuleSkins.setEyes(style);
+    if (btnEl) { hopPill(); playChirp(560, 840, 0.14); }
+    return;
+  }
+  const known = ['classic', 'kawaii', 'minimal', 'pixel', 'visor', 'cyber'];
+  if (!known.includes(style)) style = 'classic';
   localStorage.setItem('lumo_eyestyle', style);
   const f = document.getElementById('lumo-face');
-  f.classList.remove('style-classic', 'style-kawaii', 'style-cyber');
-  f.classList.add('style-' + style);
-  document.querySelectorAll('.eye-style-btn').forEach(b => b.classList.toggle('active-btn', b.dataset.style === style));
+  if (f) {
+    known.forEach((s) => f.classList.remove('style-' + s));
+    f.classList.add('style-' + style);
+  }
+  document.querySelectorAll('.eye-style-btn[data-style]').forEach(b => b.classList.toggle('active-btn', b.dataset.style === style));
   if (btnEl) { hopPill(); playChirp(560, 840, 0.14); }
 }
 
@@ -1202,7 +1215,7 @@ async function checkForUpdates(silent = true) {
       if (canAutoNow) await installRealUpdate(true, newVer, false);
       else if (autoInstallUpdates) pendingAutoUpdate = newVer;
     } else if (!silent) {
-      document.getElementById('update-cfg-status').textContent = `Você já está na v${window.__lumoAppVersion || '4.1.0'} (mais recente)!`;
+      document.getElementById('update-cfg-status').textContent = `Você já está na v${window.__lumoAppVersion || '4.2.6'} (mais recente)!`;
     }
   } catch (err) {
     if (!silent) document.getElementById('update-cfg-status').textContent = 'Erro: ' + String(err).slice(0, 58);
@@ -1544,7 +1557,7 @@ setInterval(() => {
 
 // Versão dinâmica puxada direto do binário Tauri (Cargo.toml)
 (async function syncDynamicAppVersion() {
-  window.__lumoAppVersion = '4.1.0';
+  window.__lumoAppVersion = '4.2.6'; // fallback; substituído por get_app_version
   if (!invoke) return;
   try {
     const v = await invoke('get_app_version');
