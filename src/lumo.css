@@ -9729,3 +9729,12 @@ input, select, textarea { max-width: 100%; }
 /* Rolagem estável do Resumo */
 .view .card { content-visibility: visible !important; contain: none !important; }
 #view-resumo { scroll-behavior: auto; overscroll-behavior: contain; }
+
+/* Redesign do Resumo (experimento) */
+#view-resumo .home-scroll { display: flex; flex-direction: column; gap: 10px; }
+#view-resumo .hero-bento { order: 1; }
+#view-resumo #mini-media-strip { order: 2; }
+#view-resumo .hub-grid, #view-resumo .quick-grid { order: 3; }
+#lumo-steam-card { order: 4; padding: 10px 14px !important; }
+#view-resumo .telemetry-grid { opacity: .85; }
+#view-resumo .card { border-radius: 18px; }
