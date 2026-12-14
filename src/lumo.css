@@ -9721,3 +9721,7 @@ input, select, textarea { max-width: 100%; }
 /* Painel fixo: nada acompanha o mouse */
 #panel, #panel-body, .view { transform: none !important; }
 #mini-media-strip, #lumo-steam-card { position: static !important; }
+
+/* Dança mais viva */
+#lumo-pill.dancing { animation: lumoDance 0.55s ease-in-out infinite !important; }
+@keyframes lumoDance { 0%,100% { transform: translateY(0) rotate(0deg) scale(1); } 25% { transform: translateY(-5px) rotate(-2deg) scale(1.03,.97); } 50% { transform: translateY(1px) rotate(0deg) scale(.98,1.02); } 75% { transform: translateY(-5px) rotate(2deg) scale(1.03,.97); } }
