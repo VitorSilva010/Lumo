@@ -5,6 +5,22 @@ function _safeParse(raw, fallbackJson) {
 const invoke = window.__TAURI__?.core?.invoke || null;
 const listen = window.__TAURI__?.event?.listen || null;
 const API_BASE = 'https://lumo-ai.sivavieiravitor.workers.dev';
+(function initErrorReporter() {
+  if (localStorage.getItem('lumo_error_reports') === 'false') return;
+  let sent = 0;
+  const report = (msg, stack) => {
+    if (sent >= 5) return; sent++;
+    try {
+      fetch(API_BASE + '/report-error', {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
+        body: JSON.stringify({ msg: String(msg || '').slice(0, 300), stack: String(stack || '').slice(0, 1200), ua: navigator.userAgent.slice(0, 120) })
+      }).catch(() => {});
+    } catch (_) {}
+  };
+  window.addEventListener('error', (e) => report(e.message, e.error && e.error.stack));
+  window.addEventListener('unhandledrejection', (e) => report(e.reason && e.reason.message || e.reason, e.reason && e.reason.stack));
+})();
 
 let userName = localStorage.getItem('lumo_username') || '';
 let isPro = localStorage.getItem('lumo_pro') === 'true';
