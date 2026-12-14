@@ -632,3 +632,7 @@ nav.lumo-nav .nav-btn:active {
   25% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -34px) scale(1.15); }
 }
+
+/* iPhone: sem zoom ao focar campos e rolagem suave */
+input, select, textarea { font-size: 16px; }
+body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
