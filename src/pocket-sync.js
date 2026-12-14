@@ -153,7 +153,7 @@
     if (!token || !isSyncOn() || busy) { renderList(); return; }
     busy = true;
     try {
-      const res = await fetch(`${POCKET_API}?token=${encodeURIComponent(token)}`);
+      const res = await fetch(POCKET_API, { headers: { 'x-lumo-pair': token } });
       if (!res.ok) return;
       const data = await res.json();
       const next = Array.isArray(data.items) ? data.items : [];
@@ -263,7 +263,7 @@
   async function deleteCloudPocketItem(id) {
     const token = getToken();
     if (!token) return;
-    await fetch(`${POCKET_API}?token=${encodeURIComponent(token)}&id=${id}`, { method: 'DELETE' }).catch(() => {});
+    await fetch(`${POCKET_API}?id=${id}`, { method: 'DELETE', headers: { 'x-lumo-pair': token } }).catch(() => {});
     items = items.filter((x) => x.id !== id);
     renderList();
   }
