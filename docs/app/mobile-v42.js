@@ -441,3 +441,20 @@
   window.addEventListener('online', net);
   window.addEventListener('offline', net);
 })();
+
+// Notificações do Ping no celular
+window.lumoEnableNotifications = async function () {
+  if (!('Notification' in window)) { if (window.lumoSay) window.lumoSay('Este navegador não suporta notificações.'); return; }
+  const perm = await Notification.requestPermission().catch(() => 'denied');
+  localStorage.setItem('lm_notifications', perm);
+  if (window.lumoSay) window.lumoSay(perm === 'granted' ? 'Notificações ativadas!' : 'Notificações não autorizadas.');
+};
+window.lumoNotify = function (title, body) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (document.visibilityState === 'visible') return;
+  try {
+    if (navigator.serviceWorker?.ready) {
+      navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, { body, icon: './icon.svg', badge: './icon.svg' })).catch(() => {});
+    } else new Notification(title, { body, icon: './icon.svg' });
+  } catch (_) {}
+};
