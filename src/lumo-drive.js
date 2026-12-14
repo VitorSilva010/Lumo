@@ -18,12 +18,18 @@
         <button type="button" class="btn-primary" id="ld-connect">Conectar Drive</button>
         <button type="button" class="btn-primary" id="ld-refresh">Atualizar lista</button>
         <button type="button" class="btn-primary" id="ld-stop">Parar</button>
+        <button type="button" class="btn-primary" id="ld-share">Compartilhar lista</button>
       </div>
       <div id="ld-list" style="margin-top:8px;font-size:12px;"></div>`;
     view.appendChild(card);
     document.getElementById('ld-connect').onclick = connect;
     document.getElementById('ld-refresh').onclick = refresh;
     document.getElementById('ld-stop').onclick = () => { if (audio) { audio.pause(); audio = null; } };
+    document.getElementById('ld-share').onclick = async () => {
+      if (!files.length) { if (typeof say === 'function') say('Conecte o Drive e atualize a lista primeiro.', 2800, true); return; }
+      const list = files.map((f) => f.name.replace(/\.[^.]+$/, '')).join('\n');
+      try { await navigator.clipboard.writeText('Minha playlist no Lumo:\n' + list); if (typeof say === 'function') say('Lista copiada! Cole onde quiser compartilhar.', 3000, true); } catch (_) {}
+    };
     refresh();
   }
 
