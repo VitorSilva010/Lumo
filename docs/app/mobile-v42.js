@@ -533,3 +533,88 @@ window.lumoNotify = function (title, body) {
     }
   }
 })();
+
+// Lembrete por localização e leitura de QR pela câmera
+(function mobileGeoCam() {
+  const card = document.getElementById('lm-exclusive');
+  if (!card || document.getElementById('lm-geo-btn')) return;
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;';
+  row.innerHTML = `
+    <button type="button" class="btn-primary" id="lm-geo-btn">Lembrar ao chegar aqui</button>
+    <button type="button" class="btn-primary" id="lm-qr-btn">Escanear QR</button>`;
+  card.appendChild(row);
+
+  document.getElementById('lm-geo-btn').onclick = () => {
+    if (!navigator.geolocation) { if (window.lumoSay) window.lumoSay('Localização não suportada.'); return; }
+    const text = prompt('Lembrar do quê ao chegar neste lugar?');
+    if (!text) return;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const list = JSON.parse(localStorage.getItem('lm_geo_reminders') || '[]');
+      list.push({ text, lat: pos.coords.latitude, lon: pos.coords.longitude, done: false });
+      localStorage.setItem('lm_geo_reminders', JSON.stringify(list));
+      if (window.lumoSay) window.lumoSay('Lembrete salvo pra este lugar!');
+      watchGeo();
+    }, () => { if (window.lumoSay) window.lumoSay('Não consegui sua localização.'); });
+  };
+
+  let watching = false;
+  function watchGeo() {
+    if (watching || !navigator.geolocation) return;
+    watching = true;
+    navigator.geolocation.watchPosition((pos) => {
+      const list = JSON.parse(localStorage.getItem('lm_geo_reminders') || '[]');
+      let changed = false;
+      list.forEach((r) => {
+        if (r.done) return;
+        const dLat = (pos.coords.latitude - r.lat) * 111000;
+        const dLon = (pos.coords.longitude - r.lon) * 111000;
+        if (Math.hypot(dLat, dLon) < 150) {
+          r.done = true; changed = true;
+          if (window.lumoNotify) window.lumoNotify('Lumo lembrete', r.text);
+          if (window.lumoSay) window.lumoSay('Lembrete: ' + r.text);
+          if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+        }
+      });
+      if (changed) localStorage.setItem('lm_geo_reminders', JSON.stringify(list));
+    }, () => {}, { enableHighAccuracy: false, maximumAge: 60000 });
+  }
+  if (JSON.parse(localStorage.getItem('lm_geo_reminders') || '[]').some((r) => !r.done)) watchGeo();
+
+  document.getElementById('lm-qr-btn').onclick = async () => {
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+      if (window.lumoSay) window.lumoSay('Leitura de QR não suportada neste navegador.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.setAttribute('playsinline', '');
+      video.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:9999;background:#000;';
+      document.body.appendChild(video);
+      await video.play();
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      const stop = () => { stream.getTracks().forEach((t) => t.stop()); video.remove(); };
+      video.onclick = stop;
+      const scan = async () => {
+        if (!video.isConnected) return;
+        try {
+          const codes = await detector.detect(video);
+          if (codes.length) {
+            const value = codes[0].rawValue || '';
+            stop();
+            if (navigator.vibrate) navigator.vibrate(60);
+            if (window.lumoSay) window.lumoSay('QR lido: ' + value.slice(0, 80));
+            if (/^https?:\/\//.test(value)) window.open(value, '_blank');
+            return;
+          }
+        } catch (_) {}
+        requestAnimationFrame(scan);
+      };
+      scan();
+    } catch (_) {
+      if (window.lumoSay) window.lumoSay('Câmera não autorizada.');
+    }
+  };
+})();
