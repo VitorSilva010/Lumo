@@ -60,10 +60,23 @@
       tipGame = gameTipsDB.find((g) => g.keys.some((k) => nt.includes(norm(k)))) || null;
     }
 
-    const detected = !isUserIgnored && Boolean(st?.is_game || isUserCustom || tipGame);
+    // Cloud gaming no navegador: Boosteroid, GeForce NOW, Xbox Cloud
+    const cloudService = ['boosteroid', 'geforce now', 'xbox cloud gaming', 'cloud gaming'].find((w) => titleLower.includes(w));
+    let cloudGame = '';
+    if (cloudService && isBrowser) {
+      cloudGame = rawTitle
+        .replace(/boosteroid|geforce now|xbox cloud gaming|cloud gaming/gi, '')
+        .replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '')
+        .split(/[-|–—]/)[0]
+        .trim()
+        .slice(0, 40);
+      if (/^(google chrome|microsoft edge|mozilla firefox|brave|opera)$/i.test(cloudGame)) cloudGame = '';
+    }
+
+    const detected = !isUserIgnored && Boolean(st?.is_game || isUserCustom || tipGame || cloudService);
     const name = tipGame
       ? tipGame.name
-      : (st?.game_name || (isUserCustom ? (rawTitle.slice(0, 34) || exe.replace(/\.exe$/i, '')) : ''));
+      : (cloudGame || st?.game_name || (isUserCustom ? (rawTitle.slice(0, 34) || exe.replace(/\.exe$/i, '')) : (cloudService ? 'jogo na nuvem' : '')));
 
     window.isPlayingGame = detected;
     window.currentGameName = detected ? name : '';
