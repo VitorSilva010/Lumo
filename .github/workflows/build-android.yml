@@ -106,13 +106,8 @@ jobs:
             SPASS="$ANDROID_STORE_PASSWORD"
             KPASS="${ANDROID_KEY_PASSWORD:-$ANDROID_STORE_PASSWORD}"
           else
-            ALIAS="lumo-release"
-            SPASS="lumo2026pass"
-            KPASS="lumo2026pass"
-            keytool -genkey -v -keystore release.keystore \
-              -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$SPASS" -keypass "$KPASS" \
-              -dname "CN=Lumo Labs, O=Lumo, L=Votuporanga, ST=SP, C=BR"
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 nao esta configurado. Configure o secret ANDROID_KEYSTORE_BASE64 para assinar o APK."
+            exit 1
           fi
 
           "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED" app-aligned.apk
@@ -133,6 +128,7 @@ jobs:
           name: Lumo v${{ env.APP_VERSION }}
           draft: false
           prerelease: false
+          make_latest: false
           files: |
             Lumo-Mobile.apk
             Lumo-Mobile-v${{ env.APP_VERSION }}.apk
