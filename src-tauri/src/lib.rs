@@ -1192,7 +1192,7 @@ fn agent_move_to_trash(window: tauri::WebviewWindow, path: String) -> Result<Str
                 return Err("Por segurança, o Lumo não move pastas de sistema para a Lixeira.".to_string());
             }
         }
-        let clean = target.to_string_lossy().trim_start_matches("\\?\").replace('\'', "''");
+        let clean = target.to_string_lossy().trim_start_matches(r"\\?\").replace('\'', "''");
         let ps = if target.is_dir() {
             format!(
                 "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory('{}','OnlyErrorDialogs','SendToRecycleBin')",
