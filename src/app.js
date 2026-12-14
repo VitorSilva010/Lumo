@@ -1399,7 +1399,41 @@ pill.addEventListener('click', () => {
   }, { passive: true });
 })();
 
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && isExpanded) togglePanel(false); });
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && isExpanded) togglePanel(false);
+  if (e.ctrlKey && !e.altKey && !e.shiftKey) {
+    const views = { '1': 'resumo', '2': 'midia', '3': 'ia', '4': 'video', '5': 'bolso', '6': 'config' };
+    const v = views[e.key];
+    if (v && typeof openView === 'function') { e.preventDefault(); if (!isExpanded) togglePanel(true); openView(v); }
+  }
+});
+function exportLumoBackup() {
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('lumo') && !/token|auth|key/i.test(k)) data[k] = localStorage.getItem(k);
+  }
+  const blob = new Blob([JSON.stringify({ app: 'lumo', version: 1, data }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'lumo-backup.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  if (typeof say === 'function') say('Backup exportado! Guarde o arquivo lumo-backup.json.', 3000, true);
+}
+async function importLumoBackup(file) {
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    if (!parsed || parsed.app !== 'lumo' || !parsed.data) throw new Error('arquivo inválido');
+    for (const [k, v] of Object.entries(parsed.data)) {
+      if (k.startsWith('lumo') && !/token|auth|key/i.test(k) && typeof v === 'string') localStorage.setItem(k, v);
+    }
+    if (typeof say === 'function') say('Backup importado! Reinicie o Lumo para aplicar tudo.', 3400, true);
+  } catch (_) {
+    if (typeof say === 'function') say('Esse arquivo não é um backup válido do Lumo.', 3000, true);
+  }
+}
 window.addEventListener('blur', () => setTimeout(() => tryCollapseOnOutside(''), 150));
 
 function scheduleBlink() {

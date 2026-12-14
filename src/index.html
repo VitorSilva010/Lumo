@@ -604,6 +604,16 @@
           </form>
         </div>
         <div class="card">
+          <div class="label-xs">Backup, suporte & atalhos</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+            <button type="button" class="btn-primary" onclick="exportLumoBackup()">Exportar backup</button>
+            <button type="button" class="btn-primary" onclick="document.getElementById('lumo-backup-file').click()">Importar backup</button>
+            <input type="file" id="lumo-backup-file" accept="application/json" style="display:none" onchange="importLumoBackup(this.files[0])" />
+            <a class="btn-primary" style="text-decoration:none;" href="mailto:sivavieiravitor@gmail.com?subject=Suporte%20Lumo">Falar com suporte</a>
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:6px;">Atalhos: Alt+Espaço abre/fecha · Esc recolhe · Ctrl+1 Resumo · Ctrl+2 Mídia · Ctrl+3 IA · Ctrl+4 Vídeo · Ctrl+5 Bolso · Ctrl+6 Configurações</div>
+        </div>
+        <div class="card">
           <div class="label-xs">Personalidade & Voz</div>
           <div class="inline-form" style="margin-top:4px;">
             <select id="personality-select" onmousedown="lockBlur()" onchange="setPersonality(this.value); unlockBlur()" onblur="unlockBlur()">
