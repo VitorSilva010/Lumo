@@ -334,6 +334,8 @@
           const mins = Math.max(1, parseInt(arg || '30', 10) || 30);
           schedulePcSleep(mins);
           msg = `Desligamento agendado em ${mins} min.`;
+        } else if (kind === 'ORGANIZE_DOWNLOADS' && invoke) {
+          msg = await invoke('agent_organize_downloads', { preview: false });
         } else if (kind === 'TRASH_FILE' && invoke) {
           msg = await invoke('agent_move_to_trash', { path: arg });
         }
@@ -422,7 +424,7 @@
         '- [[ACTION:STREAMING:netflix|max|disney|prime|crunchyroll|globoplay|youtube|twitch]]',
         '- [[ACTION:MEDIA:play_pause|next|prev]] | [[ACTION:VOLUME:up|down|mute]] | [[ACTION:SCREENSHOT]]',
         '- [[ACTION:ADD_TASK:texto da tarefa]]',
-        '- [[CONFIRM:LOCK_SCREEN]] | [[CONFIRM:SLEEP_PC:30]] (sempre pedir confirmação)',
+        '- [[CONFIRM:LOCK_SCREEN]] | [[CONFIRM:SLEEP_PC:30]] | [[CONFIRM:ORGANIZE_DOWNLOADS]] (organizar Downloads por tipo; sempre pedir confirmação)',
         '- [[REMEMBER:fato curto]] (somente quando o usuário pedir para lembrar ou revelar preferência duradoura)',
         '[/LUMO_AGENT_PROTOCOL]'
       ].join('\n');
@@ -484,6 +486,10 @@
             } else if (a.type === 'CONFIRM') {
               if (a.payload === 'LOCK_SCREEN') {
                 renderConfirmCard('LOCK_SCREEN', '', 'Deseja bloquear a tela do Windows agora?');
+              } else if (a.payload === 'ORGANIZE_DOWNLOADS') {
+                let prev = 'Organizar os arquivos de Downloads em pastas por tipo?';
+                try { if (invoke) prev = await invoke('agent_organize_downloads', { preview: true }); } catch (_) {}
+                renderConfirmCard('ORGANIZE_DOWNLOADS', '', 'Organizar Downloads? ' + prev);
               } else if (a.payload.startsWith('SLEEP_PC')) {
                 const mins = a.payload.split(':')[1] || '30';
                 renderConfirmCard('SLEEP_PC', mins, `Agendar desligamento do PC em ${mins} minutos?`);

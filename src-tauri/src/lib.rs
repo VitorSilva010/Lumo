@@ -1186,6 +1186,55 @@ fn agent_list_files(folder: String, query: Option<String>) -> Result<Vec<AgentFi
 }
 
 #[tauri::command]
+fn agent_organize_downloads(window: tauri::WebviewWindow, preview: bool) -> Result<String, String> {
+    ensure_main_window(&window)?;
+    let profile = std::env::var("USERPROFILE").map_err(|_| "Perfil indisponível.".to_string())?;
+    let dir = std::path::PathBuf::from(&profile).join("Downloads");
+    let cat = |ext: &str| -> Option<&'static str> {
+        match ext {
+            "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" => Some("Imagens"),
+            "mp4" | "mkv" | "avi" | "mov" | "webm" => Some("Videos"),
+            "mp3" | "wav" | "flac" | "ogg" => Some("Musicas"),
+            "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "md" => Some("Documentos"),
+            "zip" | "rar" | "7z" | "tar" | "gz" => Some("Compactados"),
+            "exe" | "msi" | "msix" => Some("Instaladores"),
+            _ => None,
+        }
+    };
+    let entries = std::fs::read_dir(&dir).map_err(|e| format!("Não consegui ler Downloads: {}", e))?;
+    let mut plan: Vec<(std::path::PathBuf, &'static str)> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() { continue; }
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if let Some(folder) = cat(&ext) { plan.push((path, folder)); }
+    }
+    if preview {
+        if plan.is_empty() { return Ok("Nada para organizar em Downloads.".to_string()); }
+        let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        for (_, f) in &plan { *counts.entry(f).or_insert(0) += 1; }
+        let mut parts: Vec<String> = counts.iter().map(|(f, n)| format!("{} em {}", n, f)).collect();
+        parts.sort();
+        return Ok(format!("{} arquivo(s): {}", plan.len(), parts.join(", ")));
+    }
+    let mut moved = 0usize;
+    for (path, folder) in &plan {
+        let dest_dir = dir.join(folder);
+        if std::fs::create_dir_all(&dest_dir).is_err() { continue; }
+        let name = match path.file_name() { Some(n) => n.to_os_string(), None => continue };
+        let mut dest = dest_dir.join(&name);
+        if dest.exists() {
+            let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            let ext = path.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
+            dest = dest_dir.join(format!("{} (1).{}", stem, ext));
+            if dest.exists() { continue; }
+        }
+        if std::fs::rename(path, &dest).is_ok() { moved += 1; }
+    }
+    Ok(format!("{} arquivo(s) organizados em Downloads.", moved))
+}
+
+#[tauri::command]
 fn agent_move_to_trash(window: tauri::WebviewWindow, path: String) -> Result<String, String> {
     ensure_main_window(&window)?;
     #[cfg(target_os = "windows")]
@@ -2094,6 +2143,7 @@ pub fn run() {
             agent_pc_action,
             agent_list_files,
             agent_move_to_trash,
+            agent_organize_downloads,
             save_session_token,
             get_session_token,
             clear_session_token,
