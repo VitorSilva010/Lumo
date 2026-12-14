@@ -9731,10 +9731,19 @@ input, select, textarea { max-width: 100%; }
 #view-resumo { scroll-behavior: auto; overscroll-behavior: contain; }
 
 /* Redesign do Resumo (experimento) */
+/* Todos os filhos recebem order: sem isso, os de order 0 (mensagem do dia,
+   tarefas, notícias) sobem para antes do relógio. A cor segue var(--accent),
+   ou seja, a cor salva pelo usuário (lumo_theme/lumo_custom_hex); o âmbar é
+   só o padrão de fábrica. */
 #view-resumo .home-scroll { display: flex; flex-direction: column; gap: 10px; }
+#view-resumo #update-banner, #view-resumo #onboarding-card { order: 0; }
 #view-resumo .hero-bento { order: 1; }
-#view-resumo #mini-media-strip { order: 2; }
-#view-resumo .hub-grid, #view-resumo .quick-grid { order: 3; }
-#lumo-steam-card { order: 4; padding: 10px 14px !important; }
+#view-resumo #active-reminder-strip { order: 2; }
+#view-resumo #mini-media-strip { order: 3; }
+#view-resumo .hub-grid, #view-resumo .quick-grid { order: 4; }
+#view-resumo .motd-card { order: 5; }
+#view-resumo .home-scroll > .card { order: 6; }
+#view-resumo .news-card { order: 7; }
+#view-resumo #lumo-steam-card { order: 8; padding: 10px 14px !important; }
 #view-resumo .telemetry-grid { opacity: .85; }
 #view-resumo .card { border-radius: 18px; }

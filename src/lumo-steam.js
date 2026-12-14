@@ -17,7 +17,7 @@
         <button type="button" class="btn-primary" id="ls-load">Ver perfil</button>
       </div>
       <div id="ls-box" style="font-size:12px;color:var(--muted);">Informe seu perfil público pra ver status e jogos mais jogados.</div>`;
-    view.appendChild(card);
+    (view.querySelector('.home-scroll') || view).appendChild(card);
     document.getElementById('ls-load').onclick = load;
     if (saved) load();
   }
