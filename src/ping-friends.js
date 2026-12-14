@@ -558,7 +558,7 @@
           html.push(`<div class="pf-media-wrap ${isMeM ? 'me' : 'them'} ${pendCls}"><div class="pf-sticker-card">${svg}</div><div class="pf-media-time">${fmtTime(m.created_at)}</div></div>`);
         } else {
           const rawImg = rawBodyStr.replace(/^::img:/, '').trim();
-          const imgUrl = rawImg.startsWith('https://lumo-ai.sivavieiravitor.workers.dev/chat/img/') ? rawImg : '';
+          const imgUrl = /^https:\/\/lumo-ai\.sivavieiravitor\.workers\.dev\/chat\/img\/[A-Za-z0-9._\/-]+$/.test(rawImg) ? rawImg : '';
           if (imgUrl) html.push(`<div class="pf-media-wrap ${isMeM ? 'me' : 'them'} ${pendCls}"><div class="pf-img-bubble" onclick="window.LumoMedia?.openLightbox('${esc(imgUrl)}')"><img src="${esc(imgUrl)}" alt="Imagem" loading="lazy" /></div><div class="pf-media-time">${fmtTime(m.created_at)}</div></div>`);
         }
         continue;
@@ -582,10 +582,10 @@
       <div class="pf-jam-card-head">Lumo Jam</div>
       <div class="pf-jam-card-track">${esc(_jp.ti || 'Sessão ao vivo')}</div>
       ${_jp.ar ? `<div class="pf-jam-card-art">${esc(_jp.ar)}</div>` : ''}
-      ${!isMe ? `<button type="button" class="pf-jam-join-btn" onclick="window.LumoJam && window.LumoJam.joinFromInvite('${esc(activeFriend?.room_code || '')}','${esc(_jp.h || m.sender_uid)}','${esc(_jp.n || m.sender_name || '')}')">Entrar na Jam</button>` : '<div class="pf-jam-card-art">Convite enviado</div>'}
+      ${!isMe ? `<button type="button" class="pf-jam-join-btn" data-jam-join="1" data-jam-room="${esc(activeFriend?.room_code || '')}" data-jam-host="${esc(_jp.h || m.sender_uid)}" data-jam-name="${esc(_jp.n || m.sender_name || '')}">Entrar na Jam</button>` : '<div class="pf-jam-card-art">Convite enviado</div>'}
     </div>` : renderBodyHtml(m.body)}</div>
           <div class="pf-dm-meta">
-            <button type="button" class="pf-reply-trig" title="Responder" onclick="LumoFriends.startReply(${JSON.stringify(m.sender_name || '')}, ${JSON.stringify(plainBody.slice(0, 80))})">↩</button>
+            <button type="button" class="pf-reply-trig" title="Responder" data-reply="1" data-reply-name="${esc(m.sender_name || '')}" data-reply-body="${esc(plainBody.slice(0, 80))}">↩</button>
             <span class="pf-dm-time">${esc(timeLabel)}</span>
           </div>
         </div>
@@ -593,6 +593,8 @@
     }
 
     feed.innerHTML = html.join('');
+    feed.querySelectorAll('[data-jam-join]').forEach((b) => b.addEventListener('click', () => window.LumoJam?.joinFromInvite(b.dataset.jamRoom, b.dataset.jamHost, b.dataset.jamName)));
+    feed.querySelectorAll('[data-reply]').forEach((b) => b.addEventListener('click', () => LumoFriends.startReply(b.dataset.replyName, b.dataset.replyBody)));
     newlyArrivedIds.clear();
 
     if (wasNearBottom) {

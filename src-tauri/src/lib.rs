@@ -470,13 +470,23 @@ fn apply_keep_awake(enabled: bool) {
 #[cfg(not(windows))]
 fn apply_keep_awake(_enabled: bool) {}
 
-#[tauri::command]
-fn schedule_shutdown(minutes: u32) -> Result<String, String> {
-    run_shutdown_cmd(minutes)
+fn ensure_main_window(window: &tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() == "main" {
+        Ok(())
+    } else {
+        Err("Comando permitido apenas na janela principal do Lumo.".to_string())
+    }
 }
 
 #[tauri::command]
-fn cancel_shutdown() -> Result<(), String> {
+fn schedule_shutdown(window: tauri::WebviewWindow, minutes: u32) -> Result<String, String> {
+    ensure_main_window(&window)?;
+    run_shutdown_cmd(minutes.clamp(1, 1440))
+}
+
+#[tauri::command]
+fn cancel_shutdown(window: tauri::WebviewWindow) -> Result<(), String> {
+    ensure_main_window(&window)?;
     run_cancel_shutdown_cmd()
 }
 
@@ -927,13 +937,15 @@ async fn activate_license(key: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn save_api_key(provider: String, api_key: String) -> Result<(), String> {
+fn save_api_key(window: tauri::WebviewWindow, provider: String, api_key: String) -> Result<(), String> {
+    ensure_main_window(&window)?;
     let entry = Entry::new("lumo-assistant", &provider).map_err(|e| e.to_string())?;
     entry.set_password(&api_key).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn delete_api_key(provider: String) -> Result<(), String> {
+fn delete_api_key(window: tauri::WebviewWindow, provider: String) -> Result<(), String> {
+    ensure_main_window(&window)?;
     let entry = Entry::new("lumo-assistant", &provider).map_err(|e| e.to_string())?;
     let _ = entry.delete_credential();
     Ok(())
@@ -1161,7 +1173,8 @@ fn agent_list_files(folder: String, query: Option<String>) -> Result<Vec<AgentFi
 }
 
 #[tauri::command]
-fn agent_move_to_trash(path: String) -> Result<String, String> {
+fn agent_move_to_trash(window: tauri::WebviewWindow, path: String) -> Result<String, String> {
+    ensure_main_window(&window)?;
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -1169,8 +1182,15 @@ fn agent_move_to_trash(path: String) -> Result<String, String> {
         let profile = std::env::var("USERPROFILE").map_err(|_| "Perfil indisponível.".to_string())?;
         let base = std::fs::canonicalize(&profile).map_err(|e| e.to_string())?;
         let target = std::fs::canonicalize(path.trim()).map_err(|_| "Arquivo não encontrado.".to_string())?;
-        if !target.starts_with(&base) {
+        if !target.starts_with(&base) || target == base {
             return Err("Por segurança, o Lumo só move arquivos da sua pasta pessoal para a Lixeira.".to_string());
+        }
+        let rel = target.strip_prefix(&base).unwrap_or(&target);
+        if let Some(first) = rel.components().next() {
+            let name = first.as_os_str().to_string_lossy().to_lowercase();
+            if ["appdata", ".ssh", ".gnupg", "onedrive"].contains(&name.as_str()) {
+                return Err("Por segurança, o Lumo não move pastas de sistema para a Lixeira.".to_string());
+            }
         }
         let clean = target.to_string_lossy().trim_start_matches("\\?\").replace(''', "''");
         let ps = if target.is_dir() {
@@ -1349,7 +1369,8 @@ fn close_watch_party_window(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn save_session_token(token: String) -> Result<(), String> {
+fn save_session_token(window: tauri::WebviewWindow, token: String) -> Result<(), String> {
+    ensure_main_window(&window)?;
     let entry = Entry::new("com.lumo.assistant", "lumo_session_token")
         .map_err(|e| format!("Cofre indisponível: {}", e))?;
     entry
@@ -1358,7 +1379,10 @@ fn save_session_token(token: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn get_session_token() -> Result<Option<String>, String> {
+fn get_session_token(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
+    if !matches!(window.label(), "main" | "watch_party" | "lv-sidebar") {
+        return Err("Sessão indisponível nesta janela.".to_string());
+    }
     let entry = Entry::new("com.lumo.assistant", "lumo_session_token")
         .map_err(|e| format!("Cofre indisponível: {}", e))?;
     match entry.get_password() {
@@ -1370,7 +1394,8 @@ fn get_session_token() -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-fn clear_session_token() -> Result<(), String> {
+fn clear_session_token(window: tauri::WebviewWindow) -> Result<(), String> {
+    ensure_main_window(&window)?;
     if let Ok(entry) = Entry::new("com.lumo.assistant", "lumo_session_token") {
         let _ = entry.delete_credential();
     }
@@ -1488,10 +1513,7 @@ async fn ask_gemini(
         .filter(|k| !k.is_empty());
 
     if let Some(api_key) = personal_key {
-        let url = format!(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={}",
-            api_key
-        );
+        let url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
         let name_ctx = match &user_name {
             Some(n) if !n.trim().is_empty() => format!(" O usuário se chama {}. Use o nome dele apenas quando soar natural.", n.trim()),
             _ => String::new(),
@@ -1525,7 +1547,8 @@ async fn ask_gemini(
         });
 
         let res = client
-            .post(&url)
+            .post(url)
+            .header("x-goog-api-key", &api_key)
             .json(&body)
             .send()
             .await

@@ -128,11 +128,12 @@
     list.innerHTML = items.map((it, idx) => {
       const isMob = it.source === 'mobile';
       const srcTag = isMob ? 'Celular' : 'PC';
+      const safeId = Number(it.id) || 0;
       const primaryBtn = it.kind === 'file'
-        ? `<button type="button" class="cp-mini primary" onclick="downloadCloudPocketItem(${it.id})">Baixar</button>`
+        ? `<button type="button" class="cp-mini primary" onclick="downloadCloudPocketItem(${safeId})">Baixar</button>`
         : (it.kind === 'url'
-            ? `<button type="button" class="cp-mini primary" onclick="openCloudPocketItem(${it.id})">Abrir</button>`
-            : `<button type="button" class="cp-mini primary" onclick="copyCloudPocketItem(${it.id})">Copiar</button>`);
+            ? `<button type="button" class="cp-mini primary" onclick="openCloudPocketItem(${safeId})">Abrir</button>`
+            : `<button type="button" class="cp-mini primary" onclick="copyCloudPocketItem(${safeId})">Copiar</button>`);
       return `<div class="cp-item" style="--stagger:${Math.min(idx, 6)}">
         <div class="cp-ico ${isMob ? 'mob' : ''}">${isMob ? icPhone : icPc}</div>
         <div class="cp-info">
@@ -141,7 +142,7 @@
         </div>
         <div class="cp-mini-row">
           ${primaryBtn}
-          <button type="button" class="bolso-del" title="Apagar" onclick="deleteCloudPocketItem(${it.id})">${icClose}</button>
+          <button type="button" class="bolso-del" title="Apagar" onclick="deleteCloudPocketItem(${safeId})">${icClose}</button>
         </div>
       </div>`;
     }).join('');

@@ -412,7 +412,8 @@
           <span class="st-name">${isCur && internal.playing ? '▶ ' : ''}${esc(st.name)}</span>
           <span class="st-meta">${esc(st.meta)}</span>
         </div>
-        <button type="button" class="st-fav ${isFav ? 'on' : ''}" title="Favoritar" onclick="toggleFavStation('${esc(st.id).replace(/'/g, '&#39;')}', event)">${isFav ? '★' : '☆'}</button>`;
+        <button type="button" class="st-fav ${isFav ? 'on' : ''}" title="Favoritar">${isFav ? '★' : '☆'}</button>`;
+      row.querySelector('.st-fav').onclick = (event) => toggleFavStation(st.id, event);
       list.appendChild(row);
     });
   }
