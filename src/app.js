@@ -216,6 +216,7 @@ function hopPill() {
   p.classList.remove('hop');
   void p.offsetWidth;
   p.classList.add('hop');
+  setTimeout(() => p.classList.remove('hop'), 700);
 }
 
 function setExpression(type) {
