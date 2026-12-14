@@ -423,3 +423,21 @@
 
   renderStreamingShelf();
 })();
+
+// Instalação, vibração tátil e aviso offline
+(function mobilePolish() {
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
+  window.lumoInstallMobile = async function () {
+    if (!installEvent) { if (window.lumoSay) window.lumoSay('Use o menu do navegador: Adicionar à tela inicial.'); return; }
+    installEvent.prompt();
+    await installEvent.userChoice.catch(() => {});
+    installEvent = null;
+  };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button, .tab-btn, #lumo-island') && navigator.vibrate) navigator.vibrate(8);
+  }, { passive: true });
+  const net = () => { if (window.lumoSay) window.lumoSay(navigator.onLine ? 'Conexão de volta!' : 'Você está offline. O Lumo usa o que já está salvo.'); };
+  window.addEventListener('online', net);
+  window.addEventListener('offline', net);
+})();
