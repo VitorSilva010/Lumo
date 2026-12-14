@@ -120,7 +120,7 @@
     try {
       const prompt = [
         `O usuário está ouvindo: "${media.label}".`,
-        'Escreva UMA curiosidade curta, verdadeira e interessante sobre essa música ou artista em português do Brasil (máximo 135 caracteres, texto corrido sem aspas, sem markdown e sem começar com "Curiosidade:", tom amigável de mascote).',
+        'Escreva UMA curiosidade curta, verdadeira e interessante sobre essa música ou artista em português do Brasil (máximo 135 caracteres, texto corrido sem aspas, sem markdown e sem começar com "Curiosidade:", tom amigável de mascote). Varie o ângulo entre: bastidores da gravação, significado da letra, recordes e números, sample ou referência, e impacto cultural.',
         'REGRA: Se não tiver certeza absoluta de um fato real sobre essa faixa, NÃO invente — faça apenas um comentário simpático e curto sobre o artista ou a vibe da música (máximo 110 caracteres).',
         manual ? '' : 'Se claramente NÃO for uma música (ex: vídeo comum, aula ou notícia), responda exatamente: SKIP'
       ].filter(Boolean).join(' ');
