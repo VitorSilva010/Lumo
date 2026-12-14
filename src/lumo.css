@@ -9717,3 +9717,7 @@ input, select, textarea { max-width: 100%; }
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 999px; }
 #lumo-pill { will-change: transform; }
 .eq-bar { transform-origin: bottom; }
+
+/* Painel fixo: nada acompanha o mouse */
+#panel, #panel-body, .view { transform: none !important; }
+#mini-media-strip, #lumo-steam-card { position: static !important; }
