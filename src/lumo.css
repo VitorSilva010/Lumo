@@ -9685,3 +9685,10 @@ body.surface-light #panel select {
   font-size: 10.5px;
   font-weight: 700;
 }
+
+/* Cosméticos da loja de pontos */
+#lumo-pill.skin-neon { box-shadow: 0 0 22px rgba(34,211,238,.75), 0 0 44px rgba(168,85,247,.45) !important; border-color: #22d3ee !important; }
+#lumo-pill.skin-galaxia { background: linear-gradient(135deg, #1e1b4b, #581c87, #0f172a) !important; box-shadow: 0 0 26px rgba(147,51,234,.55) !important; }
+#lumo-pill.skin-ouro { background: linear-gradient(135deg, #451a03, #92400e, #f59e0b) !important; border-color: #fbbf24 !important; }
+#lumo-pill.efeito-brilho { animation: lumoSparkle 2.4s ease-in-out infinite; }
+@keyframes lumoSparkle { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }

@@ -50,6 +50,7 @@
         render();
         if (typeof say === 'function') say(item.name + ' liberado!', 3000, true);
         if (typeof hopPill === 'function') hopPill();
+        applyCosmetics();
       };
     });
   }
@@ -65,5 +66,21 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
   else mount();
-  window.LumoPoints = { earn, balance: () => load().balance, owned: () => load().owned };
+  function applyCosmetics() {
+    const pill = document.getElementById('lumo-pill');
+    if (!pill) return;
+    const owned = pro() ? CATALOG.map((x) => x.id) : load().owned;
+    ['skin-neon','skin-galaxia','skin-ouro','efeito-brilho'].forEach((id) => pill.classList.toggle(id, owned.includes(id)));
+    let acc = document.getElementById('lumo-accessory');
+    if (!acc) {
+      acc = document.createElement('div');
+      acc.id = 'lumo-accessory';
+      acc.style.cssText = 'position:absolute;top:-14px;right:-6px;font-size:18px;pointer-events:none;z-index:5;';
+      pill.style.position = pill.style.position || 'relative';
+      pill.appendChild(acc);
+    }
+    acc.textContent = owned.includes('acessorio-chapeu') ? '🎉' : (owned.includes('acessorio-oculos') ? '🕶️' : '');
+  }
+  setTimeout(applyCosmetics, 1500);
+  window.LumoPoints = { earn, balance: () => load().balance, owned: () => load().owned, applyCosmetics };
 })();
