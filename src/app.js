@@ -1294,7 +1294,7 @@ async function pollMobileCommands() {
   try {
     const res = await fetch(`${API_BASE}/sync?token=${encodeURIComponent(syncToken)}`); if (!res.ok) return;
     const data = await res.json();
-    if (Array.isArray(data.tasks) && (data.tasksUpdatedAt || 0) > lastRemoteTasksTs) { lastRemoteTasksTs = data.tasksUpdatedAt; isApplyingRemoteSync = true; tasks = data.tasks; renderTasks(false); isApplyingRemoteSync = false; }
+    if (Array.isArray(data.tasks) && (data.tasksUpdatedAt || 0) > lastRemoteTasksTs) { lastRemoteTasksTs = data.tasksUpdatedAt; isApplyingRemoteSync = true; try { tasks = data.tasks; renderTasks(false); } finally { isApplyingRemoteSync = false; } }
     if (typeof data.notes === 'string' && (data.notesUpdatedAt || 0) > lastRemoteNotesTs) { lastRemoteNotesTs = data.notesUpdatedAt; const el = document.getElementById('quick-notes'); if (el && el.value !== data.notes) { el.value = data.notes; localStorage.setItem('lumo_notes', data.notes); } }
     const cmd = data.lastCmd;
     if (cmd && cmd.id && cmd.id !== lastRemoteCmdId && (Date.now() - (cmd.ts || 0)) < 35000) {

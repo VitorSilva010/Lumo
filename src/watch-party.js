@@ -167,7 +167,7 @@
     for (let i = 0; i < arr.length; i++) sum += arr[i];
     return (sum / arr.length) > 14;
   }
-  setInterval(() => {
+  const speakingTimer = setInterval(() => {
     let changed = false;
     const myNow = micEnabled && isAnalyserActive(localAnalyser);
     if (myNow !== localSpeaking) { localSpeaking = myNow; changed = true; }
@@ -752,6 +752,7 @@
     }
     hasLeft = true;
     clearInterval(syncTimer);
+    clearInterval(speakingTimer);
     stopScreenShare();
     if (localMicStream) {
       for (const t of localMicStream.getTracks()) t.stop();

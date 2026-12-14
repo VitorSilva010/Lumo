@@ -173,13 +173,13 @@
     ytReady = false;
     ytPendingId = null;
     if (ytFrame) {
-      try { ytFrame.contentWindow?.postMessage({ type: 'stop' }, '*'); } catch (_) {}
+      try { ytFrame.contentWindow?.postMessage({ type: 'stop' }, 'https://vitorsilva010.github.io'); } catch (_) {}
       ytFrame.remove();
       ytFrame = null;
     }
   }
   function sendYt(msg) {
-    if (ytFrame && ytFrame.contentWindow) ytFrame.contentWindow.postMessage(msg, '*');
+    if (ytFrame && ytFrame.contentWindow) ytFrame.contentWindow.postMessage(msg, 'https://vitorsilva010.github.io');
   }
   function loadYtVideo(videoId) {
     ensureYtBridge();
@@ -216,13 +216,13 @@
     spDeviceWaiters.forEach((r) => r(''));
     spDeviceWaiters = [];
     if (spFrame) {
-      try { spFrame.contentWindow?.postMessage({ type: 'sp-disconnect' }, '*'); } catch (_) {}
+      try { spFrame.contentWindow?.postMessage({ type: 'sp-disconnect' }, 'https://vitorsilva010.github.io'); } catch (_) {}
       spFrame.remove();
       spFrame = null;
     }
   }
   function sendSp(msg) {
-    if (spFrame && spFrame.contentWindow) spFrame.contentWindow.postMessage(msg, '*');
+    if (spFrame && spFrame.contentWindow) spFrame.contentWindow.postMessage(msg, 'https://vitorsilva010.github.io');
   }
 
   async function initSpDeviceIfNeeded() {
@@ -351,7 +351,13 @@
     }
   }
 
+  let spRefreshPromise = null;
   async function spGetValidToken() {
+    if (spRefreshPromise) return spRefreshPromise;
+    spRefreshPromise = spGetValidTokenInner().finally(() => { spRefreshPromise = null; });
+    return spRefreshPromise;
+  }
+  async function spGetValidTokenInner() {
     if (!spTokens || !spTokens.access_token) return '';
     if (Date.now() < (spTokens.expires_at || 0) - 60000) return spTokens.access_token;
     if (!spTokens.refresh_token) return '';
@@ -411,6 +417,7 @@
 
   // === LISTENER GLOBAL DE POSTMESSAGE (YOUTUBE + SPOTIFY SDK + CALLBACK) ===
   window.addEventListener('message', (ev) => {
+    if (ev.origin !== 'https://vitorsilva010.github.io') return;
     const d = ev.data || {};
     if (!d || typeof d.type !== 'string') return;
 
