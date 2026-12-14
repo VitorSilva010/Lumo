@@ -1,6 +1,6 @@
 // === LUMO STREAM — ETAPAS 1, 2 & 3: TWITCH OAUTH/HELIX, MODERAÇÃO IA, OBS INVISÍVEL & LIVEPIX WEBHOOK REAL ===
 (function initLumoStream() {
-  const MAX_MSGS = 70;
+  const MAX_MSGS = 300;
   const STORAGE_KEY = 'lumo_stream_cfg_v1';
   const AUTH_KEY = 'lumo_stream_twitch_auth_v1';
   const API = typeof API_BASE !== 'undefined' ? API_BASE : 'https://lumo-ai.sivavieiravitor.workers.dev';
@@ -23,6 +23,7 @@
     ignoreVips: true,
     capsuleAlerts: true,
     capsuleChat: true,
+    capsuleChatPersist: true,
     testOwnMessages: false,
     aiModEnabled: false,
     bannedWords: 'gore, golpe, hack gratis, clique aqui',
@@ -779,7 +780,7 @@
         if (now - lastChatToastAt >= 1600) {
           lastChatToastAt = now;
           const preview = msgObj.text.length > 78 ? msgObj.text.slice(0, 77) + '…' : msgObj.text;
-          notifyCapsule(`${msgObj.user}: ${preview}`, 3600, false);
+          notifyCapsule(`${msgObj.user}: ${preview}`, cfg.capsuleChatPersist ? 30000 : 3600, false);
         }
       }
     }
@@ -1093,6 +1094,7 @@
           <div class="ls-rule-checks">
             <label class="ls-check-pill"><input type="checkbox" id="ls-chk-aimod" ${cfg.aiModEnabled ? 'checked' : ''} /> Moderação IA</label>
             <label class="ls-check-pill"><input type="checkbox" id="ls-chk-chat" ${cfg.capsuleChat ? 'checked' : ''} /> Chat na cápsula</label>
+            <label class="ls-check-pill"><input type="checkbox" id="ls-chk-chat-persist" ${cfg.capsuleChatPersist ? 'checked' : ''} /> Manter mensagens na cápsula</label>
             <label class="ls-check-pill"><input type="checkbox" id="ls-chk-toast" ${cfg.capsuleAlerts ? 'checked' : ''} /> Alertas na cápsula</label>
             <label class="ls-check-pill"><input type="checkbox" id="ls-chk-links" ${cfg.blockLinks ? 'checked' : ''} /> Sinalizar links</label>
             <label class="ls-check-pill"><input type="checkbox" id="ls-chk-caps" ${cfg.blockCaps ? 'checked' : ''} /> Excesso de CAPS</label>
@@ -1185,6 +1187,7 @@
       cfg.aiRules = view.querySelector('#ls-ai-rules').value.trim();
       cfg.aiModEnabled = view.querySelector('#ls-chk-aimod').checked;
       cfg.capsuleChat = view.querySelector('#ls-chk-chat').checked;
+      cfg.capsuleChatPersist = view.querySelector('#ls-chk-chat-persist')?.checked !== false;
       cfg.capsuleAlerts = view.querySelector('#ls-chk-toast').checked;
       cfg.blockLinks = view.querySelector('#ls-chk-links').checked;
       cfg.blockCaps = view.querySelector('#ls-chk-caps').checked;
