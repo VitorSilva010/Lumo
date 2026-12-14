@@ -1469,7 +1469,7 @@ setInterval(async () => {
       if (isPro && clipHistory[0] !== text) { clipHistory = [text, ...clipHistory.filter(c => c !== text)].slice(0, 10); localStorage.setItem('lumo_clips', JSON.stringify(clipHistory)); renderClipboard(); }
     }
   } catch (_) {}
-}, 1800);
+}, 3500);
 
 setInterval(() => {
   if (isShuttingDown) return;

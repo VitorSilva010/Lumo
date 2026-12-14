@@ -83,3 +83,10 @@ body.reduced-motion .view.active {
     transition-duration: 0.08s !important;
   }
 }
+
+/* Fluidez: isola layout/paint das views e respeita redução de movimento */
+.view { contain: layout style; }
+.card { content-visibility: auto; contain-intrinsic-size: auto 120px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
