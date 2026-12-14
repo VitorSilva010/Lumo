@@ -36,7 +36,10 @@
       generateTip(game).then(() => {
         if (pendingTip && pendingTip.game === game && typeof say === 'function') {
           say('Enquanto ' + game + ' abre: ' + pendingTip.tip, 9000, true);
-          if (localStorage.getItem('lumo_voice_tips') === '1' && typeof speakText === 'function') speakText(pendingTip.tip);
+          if (localStorage.getItem('lumo_voice_tips') === '1') {
+            const played = await window.LumoVoiceTip?.('game-' + game.toLowerCase().replace(/[^a-z0-9]+/g, '-'), pendingTip.tip);
+            if (!played && typeof speakText === 'function') speakText(pendingTip.tip);
+          }
         }
       });
     }
@@ -59,3 +62,21 @@
   chk.checked = localStorage.getItem('lumo_voice_tips') === '1';
   chk.onchange = () => localStorage.setItem('lumo_voice_tips', chk.checked ? '1' : '0');
 })();
+
+
+// Voz premium com cache compartilhado: gera uma vez, todos reutilizam
+window.LumoVoiceTip = async function (key, text) {
+  try {
+    const API = typeof API_BASE !== 'undefined' ? API_BASE : 'https://lumo-ai.sivavieiravitor.workers.dev';
+    const r = await fetch(API + '/tts/tip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
+      body: JSON.stringify({ key, text })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok || !d.audio) return false;
+    const audio = new Audio('data:audio/mpeg;base64,' + d.audio);
+    await audio.play();
+    return true;
+  } catch (_) { return false; }
+};
