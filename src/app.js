@@ -1512,6 +1512,9 @@ setInterval(() => {
   fetch('https://open.er-api.com/v6/latest/USD').then(r => r.json()).then(d => { if (d?.rates?.BRL) { usdRate = d.rates.BRL; if (d.rates.EUR) eurRate = d.rates.BRL / d.rates.EUR; } }).catch(() => {});
 
   pollWindowsLoop();
+  setTimeout(() => {
+    if (window.LumoAccount?.isLoggedIn?.() && !mobileSyncEnabled) toggleMobileSync(true);
+  }, 6000);
   (function mobileSyncLoop() {
     const delay = isExpanded ? 3000 : 12000;
     setTimeout(async () => { await pollMobileCommands(); mobileSyncLoop(); }, delay);
