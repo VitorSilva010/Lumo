@@ -620,7 +620,7 @@
       feed.innerHTML = '<div class="wp-sys-msg">Chat da sala pronto! Mande um oi ou uma figurinha de pipoca.</div>';
       return;
     }
-    feed.innerHTML = chatMsgs.map((m) => {
+    feed.innerHTML = chatMsgs.filter((m) => m.kind !== 'queue').map((m) => {
       if (m.kind === 'system') return `<div class="wp-sys-msg">${esc(m.body)}</div>`;
       const isMe = m.sender_uid === myUid;
       const bodyStr = String(m.body || '');
@@ -718,6 +718,24 @@
         }
         if (chatMsgs.length > 90) chatMsgs = chatMsgs.slice(-90);
         renderChat();
+      }
+
+      // Fila do modo cinema, reconstruída das mensagens kind=queue
+      const qMsgs = chatMsgs.filter((m) => m.kind === 'queue');
+      if (qMsgs.length !== window._wpQueueSeen) {
+        window._wpQueueSeen = qMsgs.length;
+        const q = [];
+        for (const m of qMsgs) {
+          try {
+            const ev = JSON.parse(m.body);
+            if (ev.op === 'add' && ev.id && !q.includes(ev.id)) q.push(ev.id);
+            if (ev.op === 'next' && q.length) q.shift();
+            if (ev.op === 'clear') q.length = 0;
+          } catch (_) {}
+        }
+        window._wpQueue = q;
+        const box = document.getElementById('wp-queue');
+        if (box) box.textContent = q.length ? '🎬 Fila: ' + q.map((id, i) => (i + 1) + '. youtu.be/' + id).join('  ·  ') : '';
       }
 
       // Sincroniza modo YouTube caso alguém tenha carregado um vídeo
@@ -830,6 +848,23 @@
     ensureYtPlayer(id, true, 0);
     broadcastRoomState('youtube', id, true, 0);
     showToast('Vídeo carregado para a sala!');
+  });
+
+  document.getElementById('wp-yt-queue-btn').addEventListener('click', () => {
+    const id = extractYtId(document.getElementById('wp-yt-input').value);
+    if (!id) { showToast('Cole um link do YouTube válido para a fila.'); return; }
+    sendChat('queue', JSON.stringify({ op: 'add', id }));
+    showToast('Adicionado à fila da sala!');
+  });
+  document.getElementById('wp-yt-next-btn').addEventListener('click', () => {
+    const q = window._wpQueue || [];
+    if (!q.length) { showToast('A fila está vazia.'); return; }
+    const id = q[0];
+    sendChat('queue', JSON.stringify({ op: 'next' }));
+    setModeUI('youtube', false);
+    ensureYtPlayer(id, true, 0);
+    broadcastRoomState('youtube', id, true, 0);
+    showToast('Tocando o próximo da fila!');
   });
 
   // Picker de figurinhas
