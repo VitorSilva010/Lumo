@@ -1,6 +1,6 @@
 [package]
 name = "lumo"
-version = "4.2.15"
+version = "4.2.16"
 description = "Lumo Desktop Companion"
 authors = ["Vitor"]
 edition = "2021"

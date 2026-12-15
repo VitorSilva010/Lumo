@@ -9696,100 +9696,30 @@ body.surface-light #panel select {
   font-weight: 700;
 }
 
+
+/* ===== Bloco final consolidado (substitui remendos anteriores) ===== */
 /* Cosméticos da loja de pontos */
 #lumo-pill.skin-neon { box-shadow: 0 0 22px rgba(34,211,238,.75), 0 0 44px rgba(168,85,247,.45) !important; border-color: #22d3ee !important; }
 #lumo-pill.skin-galaxia { background: linear-gradient(135deg, #1e1b4b, #581c87, #0f172a) !important; box-shadow: 0 0 26px rgba(147,51,234,.55) !important; }
 #lumo-pill.skin-ouro { background: linear-gradient(135deg, #451a03, #92400e, #f59e0b) !important; border-color: #fbbf24 !important; }
 #lumo-pill.efeito-brilho { animation: lumoSparkle 2.4s ease-in-out infinite; }
 @keyframes lumoSparkle { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
-
 /* Correções pedidas pelo Vitor */
 .brand-dot { animation: none !important; }
 #lumo-steam-card { border-radius: 18px; padding: 14px; background: linear-gradient(145deg, rgba(27,40,56,.85), rgba(13,20,32,.9)); border: 1px solid rgba(102,192,244,.25); }
-#lumo-steam-card input { border-radius: 12px; }
-#lumo-steam-card button { border-radius: 12px; font-weight: 700; }
+#lumo-steam-card input, #lumo-steam-card button { border-radius: 12px; }
 #view-resumo .card { border-radius: 18px; }
 #lumo-points-box .btn-primary { padding: 4px 12px; border-radius: 999px; font-size: 11px; }
-
-#lumo-pill.dancing { animation: lumoDance 0.9s ease-in-out infinite; }
-@keyframes lumoDance { 0%,100% { transform: translateY(0) rotate(0deg); } 25% { transform: translateY(-3px) rotate(-1.2deg); } 50% { transform: translateY(0) rotate(0deg); } 75% { transform: translateY(-3px) rotate(1.2deg); } }
-
-/* Varredura de bugs visuais */
-*, *::before, *::after { box-sizing: border-box; }
-img, video { max-width: 100%; }
-.view { overflow-x: hidden; }
-.card, .hub-tile, .station-item { min-width: 0; }
-.card *, .hub-tile * { overflow-wrap: anywhere; }
-button { cursor: pointer; }
-button:disabled { opacity: .45; cursor: default; }
-input, select, textarea { max-width: 100%; }
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 999px; }
-#lumo-pill { will-change: transform; }
-.eq-bar { transform-origin: bottom; }
-
-/* Painel fixo: nada acompanha o mouse */
-#panel, #panel-body, .view { transform: none !important; }
-#mini-media-strip, #lumo-steam-card { position: static !important; }
-
-/* Dança mais viva */
-#lumo-pill.dancing { animation: lumoDance 0.55s ease-in-out infinite !important; }
-@keyframes lumoDance { 0%,100% { transform: translateY(0) rotate(0deg) scale(1); } 25% { transform: translateY(-5px) rotate(-2deg) scale(1.03,.97); } 50% { transform: translateY(1px) rotate(0deg) scale(.98,1.02); } 75% { transform: translateY(-5px) rotate(2deg) scale(1.03,.97); } }
-
-/* Rolagem estável do Resumo */
-.view .card { content-visibility: visible !important; contain: none !important; }
-#view-resumo { scroll-behavior: auto; overscroll-behavior: contain; }
-
-/* Redesign do Resumo (experimento) */
-/* Todos os filhos recebem order: sem isso, os de order 0 (mensagem do dia,
-   tarefas, notícias) sobem para antes do relógio. A cor segue var(--accent),
-   ou seja, a cor salva pelo usuário (lumo_theme/lumo_custom_hex); o âmbar é
-   só o padrão de fábrica. */
-#view-resumo .home-scroll { display: flex; flex-direction: column; gap: 10px; }
-#view-resumo #update-banner, #view-resumo #onboarding-card { order: 0; }
-#view-resumo .hero-bento { order: 1; }
-#view-resumo #active-reminder-strip { order: 2; }
-#view-resumo #mini-media-strip { order: 3; }
-#view-resumo .hub-grid, #view-resumo .quick-grid { order: 4; }
-#view-resumo .motd-card { order: 5; }
-#view-resumo .home-scroll > .card { order: 6; }
-#view-resumo .news-card { order: 7; }
-#view-resumo #lumo-steam-card { order: 8; padding: 10px 14px !important; }
-#view-resumo .telemetry-grid { opacity: .85; }
-#view-resumo .card { border-radius: 18px; }
-
-/* Dança em ritmo calmo */
-#lumo-pill.dancing { animation: lumoDance 1.6s ease-in-out infinite !important; }
-
+/* Música: cápsula parada, olhos originais alternando */
+#lumo-pill.dancing { animation: none !important; }
+#lumo-pill.dancing .eye { animation: musicBob 0.52s infinite alternate cubic-bezier(0.22, 1, 0.36, 1) !important; }
+#lumo-pill.dancing .eye.right { animation-delay: 0.26s !important; }
 /* Brilho do mouse sem lag */
-.hub-tile::before, .hero-bento::before, .mini-media-strip::before, .card::before, .motd-card::before, .news-card::before { transition: opacity .18s ease !important; will-change: opacity; }
-
-/* Acessibilidade: foco visível e alvos mínimos */
+.hub-tile::before, .hero-bento::before, .mini-media-strip::before, .card::before, .motd-card::before, .news-card::before { transition: opacity .18s ease !important; }
+/* Acessibilidade */
 :focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px !important; }
-button, .btn-primary, .btn-ghost, a.btn-primary { min-height: 34px; }
-.circle-btn { min-width: 32px; min-height: 32px; }
+button, .btn-primary, .btn-ghost { min-height: 34px; }
 input[type="text"], input[type="password"], input[type="search"], select, textarea { min-height: 36px; }
-.theme-dot { min-width: 28px; min-height: 28px; }
-.switch { min-width: 44px; min-height: 28px; }
-.eye-style-btn, .pos-btn, .skin-btn, .surface-btn, .widget-chip { min-height: 36px; }
-
 /* Configurações por grupos */
 #view-config.active { display: flex; flex-direction: column; gap: 10px; }
-#view-config > .card { margin: 0; }
 .cfg-group-title { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 2px -2px; }
-.cfg-group-title:first-child { margin-top: 0; }
-
-/* Rolagem sem elementos andando */
-.view, .view *, .home-scroll, .home-scroll * { animation-timeline: none !important; }
-.view.active { transform: none !important; }
-.view .card, .view .hub-tile, .view .hero-bento { transition-property: opacity, background-color, border-color, box-shadow !important; }
-
-/* Cápsula parada, olhos dançam com a música */
-#lumo-pill.dancing { animation: none !important; }
-#lumo-pill.dancing .eye, #lumo-pill.dancing .lumo-eye { animation: lumoEyeDance 0.9s ease-in-out infinite !important; }
-#lumo-pill.dancing .eye:last-child, #lumo-pill.dancing .lumo-eye:last-child { animation-delay: 0.12s !important; }
-@keyframes lumoEyeDance { 0%,100% { transform: translateY(0) scaleY(1); } 30% { transform: translateY(-2px) scaleY(1.15); } 55% { transform: translateY(1px) scaleY(.85); } 75% { transform: translateY(-1px) scaleY(1.05); } }
-
-/* Olhos originais da música: um cai, outro fica de pé */
-#lumo-pill.dancing .eye, #lumo-pill.dancing .lumo-eye { animation: musicBob 0.52s infinite alternate cubic-bezier(0.22, 1, 0.36, 1) !important; }
-#lumo-pill.dancing .eye.right, #lumo-pill.dancing .lumo-eye:last-child { animation-delay: 0.26s !important; }
