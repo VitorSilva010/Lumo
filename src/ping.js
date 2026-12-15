@@ -39,7 +39,7 @@
   }
 
   function getMyName() {
-    const custom = localStorage.getItem('lumo_ping_nick');
+    const custom = localStorage.getItem('lumo_username');
     if (custom && custom.trim()) return custom.trim().slice(0, 24);
     if (typeof userName !== 'undefined' && userName) return String(userName).trim().slice(0, 24);
     const saved = localStorage.getItem('lumo_user_name') || localStorage.getItem('lumo_name') || 'Lumo';

@@ -117,7 +117,7 @@
   };
 
   function esc(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(s || '').replace(/&/g, '&amp;').replace(/'/g,'&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
   function renderGameGuardUI() {

@@ -172,6 +172,49 @@
     }
   }
 
+
+  // Configurações por grupos: classifica cartões (inclusive injetados) e ordena com títulos
+  const CFG_GROUPS = [
+    ['conta', 'Conta e plano', /como devo te chamar|plano|conta lumo|licença|chave lumo/i],
+    ['voz', 'Personalidade e voz', /personalidade|voz|dicas de jogo e música em voz/i],
+    ['comportamento', 'Comportamento', /bandeja|encolher ao clicar|iniciar com o windows|auto-esconder|posição na tela|montar o seu resumo/i],
+    ['ia', 'IA e integrações', /gemini|api|persona|steam|discord|twitch|stream/i],
+    ['sistema', 'Atualizações e backup', /backup|suporte|atalhos|atualizar automaticamente|status da versão/i],
+    ['outros', 'Outros', /./]
+  ];
+  let groupingCfg = false;
+  function organizeConfigGroups() {
+    if (groupingCfg) return;
+    const cards = Array.from(viewCfg.querySelectorAll(':scope > .card, :scope > #v38-goto-look'));
+    if (!cards.length) return;
+    groupingCfg = true;
+    try {
+      const buckets = new Map(CFG_GROUPS.map(([id]) => [id, []]));
+      for (const card of cards) {
+        const txt = (card.textContent || '').replace(/\s+/g, ' ');
+        const hit = CFG_GROUPS.find(([, , re]) => re.test(txt));
+        buckets.get(hit ? hit[0] : 'outros').push(card);
+      }
+      const desired = [];
+      for (const [id] of CFG_GROUPS) if (buckets.get(id).length) desired.push('h:' + id, ...buckets.get(id).map((c) => c.id || c.textContent.slice(0, 24)));
+      const current = Array.from(viewCfg.children).map((el) => el.classList.contains('cfg-group-title') ? 'h:' + el.dataset.group : (el.id || el.textContent.slice(0, 24)));
+      if (desired.join('|') === current.join('|')) return;
+      for (const [id, title] of CFG_GROUPS) {
+        const items = buckets.get(id);
+        let head = viewCfg.querySelector(':scope > .cfg-group-title[data-group="' + id + '"]');
+        if (!items.length) { if (head) head.remove(); continue; }
+        if (!head) {
+          head = document.createElement('div');
+          head.className = 'cfg-group-title';
+          head.dataset.group = id;
+          head.textContent = title;
+        }
+        viewCfg.appendChild(head);
+        for (const card of items) viewCfg.appendChild(card);
+      }
+    } finally { groupingCfg = false; }
+  }
+
   // Garante título "Aparência" no cabeçalho quando a view estiver ativa
   function syncHeaderTitle() {
     if (!viewApp.classList.contains('active')) return;
@@ -189,12 +232,12 @@
   }
 
   new MutationObserver(syncHeaderTitle).observe(viewApp, { attributes: true, attributeFilter: ['class'] });
-  new MutationObserver(() => organizeBlocks()).observe(viewCfg, { childList: true });
+  new MutationObserver(() => { organizeBlocks(); organizeConfigGroups(); }).observe(viewCfg, { childList: true });
 
-  organizeBlocks();
-  setTimeout(organizeBlocks, 200);
+  organizeBlocks(); organizeConfigGroups();
+  setTimeout(() => { organizeBlocks(); organizeConfigGroups(); }, 200);
   setTimeout(organizeBlocks, 750);
   setTimeout(organizeBlocks, 1500);
 
-  window.LumoV38Appearance = { setTab: setAppTab, organize: organizeBlocks };
+  window.LumoV38Appearance = { setTab: setAppTab, organize: organizeBlocks, organizeConfig: organizeConfigGroups };
 })();

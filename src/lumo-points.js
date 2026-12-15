@@ -8,20 +8,39 @@
     { id: 'acessorio-chapeu', name: 'Chapéu festa', cost: 120 },
     { id: 'efeito-brilho', name: 'Efeito brilho', cost: 150 }
   ];
-  const load = () => { try { return JSON.parse(localStorage.getItem('lumo_points') || '{"balance":0,"owned":[],"lastDay":""}'); } catch (_) { return { balance: 0, owned: [], lastDay: '' }; } };
+  const slotOf = (id) => id.startsWith('skin-') ? 'skin' : (id.startsWith('acessorio-') ? 'acessorio' : 'efeito');
+  const load = () => {
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem('lumo_points') || '{}') || {}; } catch (_) { raw = {}; }
+    const balance = Number.isFinite(Number(raw.balance)) ? Math.max(0, Math.floor(Number(raw.balance))) : 0;
+    const owned = Array.isArray(raw.owned) ? [...new Set(raw.owned.filter((id) => CATALOG.some((i) => i.id === id)))] : [];
+    const slots = { skin: '', acessorio: '', efeito: '' };
+    if (raw.equippedSlots && typeof raw.equippedSlots === 'object') {
+      for (const k of Object.keys(slots)) {
+        const id = raw.equippedSlots[k];
+        if (typeof id === 'string' && slotOf(id) === k && CATALOG.some((i) => i.id === id)) slots[k] = id;
+      }
+    } else if (typeof raw.equipped === 'string' && CATALOG.some((i) => i.id === raw.equipped)) {
+      slots[slotOf(raw.equipped)] = raw.equipped; // migração do slot único antigo
+    }
+    return { balance, owned, lastDay: typeof raw.lastDay === 'string' ? raw.lastDay : '', equippedSlots: slots };
+  };
   const save = (s) => localStorage.setItem('lumo_points', JSON.stringify(s));
   const pro = () => (typeof isPro !== 'undefined' && isPro) || localStorage.getItem('lumo_pro') === 'true';
 
   function earn(amount, reason) {
+    const amt = Math.floor(Number(amount));
+    if (!Number.isFinite(amt) || amt === 0) return;
     const s = load();
-    s.balance += amount;
+    s.balance = Math.max(0, s.balance + amt);
     save(s);
     render();
-    if (typeof say === 'function') say('+' + amount + ' pontos Lumo (' + reason + ')', 2600, true);
+    if (typeof say === 'function') say('+' + amt + ' pontos Lumo (' + reason + ')', 2600, true);
   }
 
   // Bônus diário por abrir o Lumo
-  const today = new Date().toISOString().slice(0, 10);
+  const _now = new Date();
+  const today = _now.getFullYear() + '-' + String(_now.getMonth() + 1).padStart(2, '0') + '-' + String(_now.getDate()).padStart(2, '0'); // dia local, não UTC
   const s0 = load();
   if (s0.lastDay !== today) { s0.lastDay = today; s0.balance += 10; save(s0); }
 
@@ -36,17 +55,17 @@
         const owned = pro() || s.owned.includes(item.id);
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px;">
           <span>${item.name}</span>
-          ${owned ? `<button type="button" class="btn-primary" data-equip="${item.id}">${s.equipped === item.id ? 'Equipado' : 'Equipar'}</button>` : `<button type="button" class="btn-primary" data-buy="${item.id}">${item.cost} pts</button>`}
+          ${owned ? `<button type="button" class="btn-primary" data-equip="${item.id}" aria-pressed="${s.equippedSlots[slotOf(item.id)] === item.id}">${s.equippedSlots[slotOf(item.id)] === item.id ? 'Equipado' : 'Equipar'}</button>` : `<button type="button" class="btn-primary" data-buy="${item.id}">${item.cost} pts</button>`}
         </div>`;
       }).join('')}`;
-    box.querySelectorAll('[data-equip]').forEach((b) => { b.onclick = () => { const st = load(); st.equipped = st.equipped === b.dataset.equip ? '' : b.dataset.equip; save(st); render(); applyCosmetics(); }; });
+    box.querySelectorAll('[data-equip]').forEach((b) => { b.onclick = () => { const st = load(); const slot = slotOf(b.dataset.equip); st.equippedSlots[slot] = st.equippedSlots[slot] === b.dataset.equip ? '' : b.dataset.equip; save(st); render(); applyCosmetics(); }; });
     box.querySelectorAll('[data-buy]').forEach((b) => {
       b.onclick = () => {
         const item = CATALOG.find((x) => x.id === b.dataset.buy);
         const st = load();
         if (!item || st.balance < item.cost) { if (typeof say === 'function') say('Pontos insuficientes ainda. Continue usando o Lumo!', 3000, true); return; }
         st.balance -= item.cost;
-        st.owned.push(item.id);
+        if (!st.owned.includes(item.id)) st.owned.push(item.id);
         save(st);
         render();
         if (typeof say === 'function') say(item.name + ' liberado!', 3000, true);
@@ -70,7 +89,7 @@
   function applyCosmetics() {
     const pill = document.getElementById('lumo-pill');
     if (!pill) return;
-    const equipped = load().equipped || ''; const owned = equipped ? [equipped] : [];
+    const st = load(); const owned = Object.values(st.equippedSlots).filter((id) => id && (pro() || st.owned.includes(id)));
     ['skin-neon','skin-galaxia','skin-ouro','efeito-brilho'].forEach((id) => pill.classList.toggle(id, owned.includes(id)));
     let acc = document.getElementById('lumo-accessory');
     if (!acc) {
