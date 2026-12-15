@@ -278,12 +278,14 @@
   };
 
   window.openStreamingMobile = function openStreamingMobile(url, name) {
+    if (!/^https:\/\//i.test(String(url || ''))) return; // streaming só abre https
     window.hopMascot();
     window.lumoSay(`Abrindo ${name}...`, 1800);
     window.open(url, '_blank', 'noopener');
   };
 
   window.openStreamingPc = async function openStreamingPc(url, name) {
+    if (!/^https:\/\//i.test(String(url || ''))) return; // streaming só abre https (também no PC)
     if (!localStorage.getItem('lm_token')) {
       window.lumoSay('Pareie com o PC primeiro para abrir lá!', 2600);
       return;
@@ -606,7 +608,7 @@ window.lumoNotify = function (title, body) {
             stop();
             if (navigator.vibrate) navigator.vibrate(60);
             if (window.lumoSay) window.lumoSay('QR lido: ' + value.slice(0, 80));
-            if (/^https?:\/\//.test(value)) window.open(value, '_blank');
+            if (/^https?:\/\//i.test(value)) window.open(value, '_blank', 'noopener');
             return;
           }
         } catch (_) {}

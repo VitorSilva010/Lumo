@@ -246,6 +246,18 @@
   let reminders = [];
   try { reminders = JSON.parse(localStorage.getItem('lumo_fixed_reminders') || '[]'); } catch (_) { reminders = []; }
   if (!Array.isArray(reminders)) reminders = [];
+  // Backup importado envenenando esta chave não pode injetar código: o id
+  // entra num onclick inline e o esc() não escapa aspa simples. Normaliza
+  // na carga preservando lembretes legítimos (id fora do padrão ganha novo).
+  reminders = reminders
+    .filter((r) => r && typeof r === 'object' && /^\d{2}:\d{2}$/.test(String(r.time || '')) && String(r.text || '').trim())
+    .map((r, i) => ({
+      id: /^[A-Za-z0-9_-]{1,64}$/.test(String(r.id || '')) ? String(r.id) : 'rem_' + Date.now().toString(36) + i,
+      time: String(r.time),
+      text: String(r.text).slice(0, 80),
+      daily: Boolean(r.daily),
+      lastFired: typeof r.lastFired === 'string' ? r.lastFired : ''
+    }));
   let createDailyMode = false;
   let activeAlertRem = null;
 

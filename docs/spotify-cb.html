@@ -76,11 +76,17 @@
     // 1. Entrega via localStorage (compartilhado com docs/spotify-player.html na mesma origem HTTPS)
     try { localStorage.setItem('lumo_sp_cb_payload', JSON.stringify(payload)); } catch (_) {}
 
-    // 2. Entrega direta via window.opener quando disponível
+    // 2. Entrega direta via window.opener quando disponível.
+    // O código de autenticação só vai para origens legítimas do Lumo
+    // (site no GitHub Pages ou app Tauri); nunca para qualquer opener.
+    // postMessage com targetOrigin que não bate simplesmente não entrega,
+    // e os fallbacks (localStorage + copiar código) continuam valendo.
     let sentOpener = false;
     try {
       if (window.opener && !window.opener.closed) {
-        window.opener.postMessage(payload, '*');
+        for (const origin of ['https://vitorsilva010.github.io', 'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost']) {
+          window.opener.postMessage(payload, origin);
+        }
         sentOpener = true;
       }
     } catch (_) {}

@@ -258,14 +258,27 @@
   function openCloudPocketItem(id) {
     const it = items.find((x) => x.id === id);
     if (!it) return;
-    if (typeof invoke === 'function') invoke('open_external_url', { url: it.content }).catch(() => window.open(it.content, '_blank'));
-    else window.open(it.content, '_blank');
+    // Conteúdo vem do aparelho pareado: só abre http(s), inclusive no fallback
+    // (antes, se o nativo recusava a URL, o window.open abria mesmo assim).
+    const url = String(it.content || '').trim();
+    if (!/^https?:\/\/\S+$/i.test(url)) {
+      if (typeof say === 'function') say('Esse link do Bolso não é um endereço web válido.', 2800, true);
+      return;
+    }
+    if (typeof invoke === 'function') invoke('open_external_url', { url }).catch(() => window.open(url, '_blank', 'noopener'));
+    else window.open(url, '_blank', 'noopener');
   }
   function downloadCloudPocketItem(id) {
     const it = items.find((x) => x.id === id);
     if (!it) return;
+    // Arquivo do Bolso é data URL (FileReader), blob ou link http(s); nada de javascript:/file:.
+    const href = String(it.content || '');
+    if (!/^(data:|blob:|https?:\/\/)/i.test(href)) {
+      if (typeof say === 'function') say('Esse arquivo do Bolso não pôde ser baixado com segurança.', 2800, true);
+      return;
+    }
     const a = document.createElement('a');
-    a.href = it.content;
+    a.href = href;
     a.download = it.name || 'arquivo';
     a.click();
   }

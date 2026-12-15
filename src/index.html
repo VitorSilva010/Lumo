@@ -704,6 +704,10 @@
             <div><div style="font-size:12px; font-weight:600;">Atualizar automaticamente</div><div style="font-size:10.5px; color:var(--muted);">Aplica novos patches quando estiver livre</div></div>
             <label class="switch"><input type="checkbox" id="autoupdate-toggle" checked onchange="toggleAutoUpdate(this.checked)" /><span class="slider"></span></label>
           </div>
+          <div class="card-row" style="margin-bottom:7px;">
+            <div><div style="font-size:12px; font-weight:600;">Enviar relatórios de erro</div><div style="font-size:10.5px; color:var(--muted);">Só dados técnicos do erro, sem conteúdo pessoal</div></div>
+            <label class="switch"><input type="checkbox" id="errorreports-toggle" checked onchange="toggleErrorReports(this.checked)" /><span class="slider"></span></label>
+          </div>
           <div class="card-row">
             <div><div style="font-size:12px; font-weight:600;">Status da Versão</div><div style="font-size:10.5px; color:var(--muted);" id="update-cfg-status">Versão atual: v4.2.6</div></div>
             <div style="display:flex; gap:5px;"><button class="btn-ghost" title="Assistir chegada em cápsula" onclick="replayArrivalCinema()">Rever Intro</button><button class="btn-ghost" onclick="manualCheckUpdate()">Verificar</button></div>

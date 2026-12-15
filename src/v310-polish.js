@@ -344,9 +344,9 @@
     lb.querySelector('#lm-lb-close').addEventListener('click', () => lb.classList.remove('open'));
     lb.querySelector('#lm-lb-open').addEventListener('click', () => {
       const src = lb.querySelector('#lm-lightbox-img').src;
-      if (!src) return;
-      if (typeof invoke === 'function') invoke('open_external_url', { url: src }).catch(() => window.open(src, '_blank'));
-      else window.open(src, '_blank');
+      if (!/^https:\/\//i.test(src || '')) return; // imagem do chat só abre https
+      if (typeof invoke === 'function') invoke('open_external_url', { url: src }).catch(() => window.open(src, '_blank', 'noopener'));
+      else window.open(src, '_blank', 'noopener');
     });
     return lb;
   }

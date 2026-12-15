@@ -34,7 +34,8 @@
   };
 
   window.openLumoStreaming = async function openLumoStreaming(url, title, forceCollapsed) {
-    if (!url) return;
+    url = String(url || '').trim();
+    if (!/^https:\/\//i.test(url)) return; // streaming só abre https (igual ao nativo); não salva link inválido como último
     try { localStorage.setItem('lumo_stream_last', JSON.stringify({ url, title: title || 'Streaming', at: Date.now() })); } catch (_) {}
     const collapsed = typeof forceCollapsed === 'boolean'
       ? forceCollapsed

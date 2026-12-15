@@ -20,6 +20,9 @@
   let recents = [];
   try { recents = JSON.parse(localStorage.getItem('lumo_ping_recents') || '[]'); } catch (_) { recents = []; }
   if (!Array.isArray(recents)) recents = [];
+  // Recentes vão para um onclick inline: só códigos no formato que joinPingRoom aceita
+  // (um backup importado não pode envenenar a lista com aspas/código).
+  recents = [...new Set(recents.filter((r) => typeof r === 'string').map((r) => r.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16)).filter((r) => r.length >= 3))].slice(0, 3);
 
   let messages = [];
   let seenIds = new Set();

@@ -37,10 +37,10 @@
     try {
       const r = await fetch(API + '/drive/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' }, body: '{}' });
       const d = await r.json().catch(() => ({}));
-      if (!d.ok || !d.url) { if (typeof say === 'function') say(d.error || 'Entre na Conta Lumo primeiro.', 3200, true); return; }
+      if (!d.ok || !/^https:\/\//i.test(d.url || '')) { if (typeof say === 'function') say(d.error || 'Entre na Conta Lumo primeiro.', 3200, true); return; }
       const invoke = window.__TAURI__?.core?.invoke;
-      if (invoke) await invoke('open_external_url', { url: d.url }).catch(() => window.open(d.url, '_blank'));
-      else window.open(d.url, '_blank');
+      if (invoke) await invoke('open_external_url', { url: d.url }).catch(() => window.open(d.url, '_blank', 'noopener'));
+      else window.open(d.url, '_blank', 'noopener');
       if (typeof say === 'function') say('Autorize o Drive no navegador e depois toque em Atualizar lista.', 4200, true);
     } catch (_) {}
   }

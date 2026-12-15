@@ -139,15 +139,15 @@
         signal: AbortSignal.timeout(10000)
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok || !data.url || !data.state) {
+      if (!res.ok || !data.ok || !/^https:\/\//i.test(data.url || '') || !data.state) {
         notify(data.error || 'Erro ao iniciar Login Google (confira o /auth/* e os Secrets no Worker).', 4200);
         return;
       }
 
       if (typeof invoke === 'function') {
-        await invoke('open_external_url', { url: data.url }).catch(() => window.open(data.url, '_blank'));
+        await invoke('open_external_url', { url: data.url }).catch(() => window.open(data.url, '_blank', 'noopener'));
       } else {
-        window.open(data.url, '_blank');
+        window.open(data.url, '_blank', 'noopener');
       }
 
       polling = true;

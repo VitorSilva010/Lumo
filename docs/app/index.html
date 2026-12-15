@@ -985,8 +985,25 @@
 
     let pairToken = (localStorage.getItem('lm_token') || '').toUpperCase();
     let userName = localStorage.getItem('lm_name') || '';
+    // Tarefas vêm do localStorage e do sync com o PC: normaliza igual ao PC
+    // para {text,done,rewarded}, para renderTasks nunca quebrar com item
+    // malformado (ex.: não-array, nulo) nem carregar campos extras de volta.
+    function normalizeTasks(list) {
+      if (!Array.isArray(list)) return [];
+      const out = [];
+      for (const t of list) {
+        if (!t || typeof t.text !== 'string') continue;
+        const text = t.text.trim().slice(0, 500);
+        if (!text) continue;
+        const task = { text, done: t.done === true };
+        if (t.rewarded === true) task.rewarded = true;
+        out.push(task);
+        if (out.length >= 200) break;
+      }
+      return out;
+    }
     let tasks = [];
-    try { tasks = JSON.parse(localStorage.getItem('lm_tasks') || '[]'); } catch (_) { tasks = []; }
+    try { tasks = normalizeTasks(JSON.parse(localStorage.getItem('lm_tasks') || '[]')); } catch (_) { tasks = []; }
     let lastTasksTs = 0, lastNotesTs = 0, lastClipTs = 0;
     let notesTimer = null, toastTimer = null, deferredInstall = null;
     let activeTab = 'resumo';
@@ -1014,6 +1031,11 @@
     let pingRoom = (localStorage.getItem('lm_ping_room') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16);
     let pingRecents = [];
     try { pingRecents = JSON.parse(localStorage.getItem('lm_ping_recents') || '[]'); } catch (_) { pingRecents = []; }
+    // Recentes entram num onclick inline: limpa na carga com a mesma regra de
+    // joinPingRoom ([A-Z0-9-], máx. 16, mín. 3, sem duplicar, máx. 3), para um
+    // valor envenenado no localStorage não executar código ao tocar no chip.
+    if (!Array.isArray(pingRecents)) pingRecents = [];
+    pingRecents = [...new Set(pingRecents.filter((r) => typeof r === 'string').map((r) => r.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16)).filter((r) => r.length >= 3))].slice(0, 3);
     let pingMsgs = [], pingSeen = new Set(), pingLastId = 0, pingUnread = 0, pingReady = false, pingPolling = false, pingTimer = null;
 
     const NUDGES = {
@@ -1075,6 +1097,13 @@
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    // Argumento dentro de onclick="fn('...')": esc() sozinho não basta, pois o
+    // navegador decodifica &#39; de volta para ' dentro do atributo e a string
+    // JS quebra. Escapa para JS primeiro e só depois para o atributo HTML.
+    function escJsArg(s) {
+      return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n]/g, ' ')
+        .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
     function safeColor(c, fallback) { return /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : (fallback || 'var(--accent)'); }
     function fmtTime(ts) {
@@ -1293,7 +1322,7 @@
         const data = await res.json();
         if (Array.isArray(data.tasks) && (data.tasksUpdatedAt || 0) > lastTasksTs) {
           lastTasksTs = data.tasksUpdatedAt;
-          tasks = data.tasks;
+          tasks = normalizeTasks(data.tasks);
           renderTasks(false);
         }
         if (typeof data.notes === 'string' && (data.notesUpdatedAt || 0) > lastNotesTs) {
@@ -1511,7 +1540,7 @@
               </div>
               <div class="row" style="gap:5px;">
                 <button type="button" class="btn sm" title="Tema da conversa" onclick="toggleMobThemeBar()">${M_IC.palette}</button>
-                <button type="button" class="btn sm" onclick="removeFriend('${esc(f.uid)}')">Remover</button>
+                <button type="button" class="btn sm" onclick="removeFriend('${escJsArg(f.uid)}')">Remover</button>
               </div>
             </div>
           </div>
@@ -1542,8 +1571,8 @@
                 <div class="f-sub">${esc(r.tag)} quer te adicionar</div>
               </div>
               <div class="row">
-                <button type="button" class="btn sm primary" onclick="respondFriendReq(${r.id}, true)">Aceitar</button>
-                <button type="button" class="btn sm" onclick="respondFriendReq(${r.id}, false)">×</button>
+                <button type="button" class="btn sm primary" onclick="respondFriendReq(${Number(r.id) || 0}, true)">Aceitar</button>
+                <button type="button" class="btn sm" onclick="respondFriendReq(${Number(r.id) || 0}, false)">×</button>
               </div>
             </div>`).join('')
         : '';
@@ -1558,7 +1587,7 @@
             const subCls = unread ? 'online' : (f.online ? (f.playing ? 'playing' : 'online') : '');
             const init = (f.display_name || '?').trim().charAt(0).toUpperCase();
             return `
-              <div class="friend-item ${f.online ? '' : 'offline'} ${unread ? 'has-unread' : ''}" onclick="openFriendDm('${esc(f.uid)}')">
+              <div class="friend-item ${f.online ? '' : 'offline'} ${unread ? 'has-unread' : ''}" onclick="openFriendDm('${escJsArg(f.uid)}')">
                 <div class="avatar-wrap" style="background:${esc(f.color || '#f6b974')};">
                   ${esc(init)}
                   <span class="status-dot ${dotCls}"></span>
@@ -2138,13 +2167,20 @@
     }
     function openPocketItem(id) {
       const it = pocketItems.find((x) => x.id === id);
-      if (it) window.open(it.content, '_blank', 'noopener');
+      if (!it) return;
+      // Conteúdo vem do aparelho pareado: só abre http(s), igual ao Bolso no PC.
+      const url = String(it.content || '').trim();
+      if (!/^https?:\/\/\S+$/i.test(url)) { toast('Esse link do Bolso não é um endereço web válido.'); return; }
+      window.open(url, '_blank', 'noopener');
     }
     function downloadPocketItem(id) {
       const it = pocketItems.find((x) => x.id === id);
       if (!it) return;
+      // Arquivo do Bolso é data URL (FileReader), blob ou link http(s); nada de javascript:/file:.
+      const href = String(it.content || '');
+      if (!/^(data:|blob:|https?:\/\/)/i.test(href)) { toast('Esse arquivo do Bolso não pôde ser baixado com segurança.'); return; }
       const a = document.createElement('a');
-      a.href = it.content;
+      a.href = href;
       a.download = it.name || 'arquivo';
       a.click();
     }

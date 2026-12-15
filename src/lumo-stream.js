@@ -217,15 +217,15 @@
     try {
       const res = await fetch(`${API}/twitch/auth-url?state=${encodeURIComponent(state)}`, { signal: AbortSignal.timeout(10000) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.url) {
+      if (!res.ok || !/^https:\/\//i.test(data.url || '')) {
         notifyCapsule(data.error || 'Erro ao iniciar login da Twitch no Worker.', 3800);
         return;
       }
 
       if (typeof invoke === 'function') {
-        await invoke('open_external_url', { url: data.url }).catch(() => window.open(data.url, '_blank'));
+        await invoke('open_external_url', { url: data.url }).catch(() => window.open(data.url, '_blank', 'noopener'));
       } else {
-        window.open(data.url, '_blank');
+        window.open(data.url, '_blank', 'noopener');
       }
 
       authPolling = true;

@@ -15,6 +15,13 @@
   function esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+  // Argumento dentro de onclick="fn('...')": escapar só a aspa não basta,
+  // pois uma barra invertida antes dela (\') fecha a string JS. Escapa para
+  // JS primeiro e só depois para o atributo HTML.
+  function escJsArg(s) {
+    return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n]/g, ' ')
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
 
   function fmtBytes(b) {
     const n = Number(b) || 0;
@@ -178,7 +185,7 @@
             </div>
             <div class="dl-card-name" title="${esc(lastDoneFile)}">${esc(lastDoneFile)}</div>
             <div style="display:flex; gap:6px; margin-top:2px;">
-              <button type="button" class="cp-mini" style="flex:1; background:var(--accent); color:#0b0e14; border-color:var(--accent); font-weight:700;" onclick="openDownloadsFolder('${esc(lastDoneFile).replace(/'/g, "\\'")}')">📂 Mostrar na pasta</button>
+              <button type="button" class="cp-mini" style="flex:1; background:var(--accent); color:#0b0e14; border-color:var(--accent); font-weight:700;" onclick="openDownloadsFolder('${escJsArg(lastDoneFile)}')">📂 Mostrar na pasta</button>
             </div>`;
         }
       } else if (lastRenderSig !== 'NONE') {

@@ -43,8 +43,12 @@ function renderNewsList(items) {
       `<span class="news-src">${String(item.source || 'Notícias').replace(/</g, '&lt;')}</span>`;
     btn.onclick = () => {
       if (typeof playChirp === 'function') playChirp(520, 740, 0.12);
-      if (typeof invoke === 'function' && invoke) invoke('open_external_url', { url: item.link });
-      else window.open(item.link, '_blank');
+      // Link vem de feed externo: só abre http(s), nunca javascript:/file: etc.
+      let url = '';
+      try { const u = new URL(String(item.link || '')); if (u.protocol === 'https:' || u.protocol === 'http:') url = u.href; } catch (_) {}
+      if (!url) return;
+      if (typeof invoke === 'function' && invoke) invoke('open_external_url', { url }).catch(() => window.open(url, '_blank', 'noopener'));
+      else window.open(url, '_blank', 'noopener');
     };
     list.appendChild(btn);
   });

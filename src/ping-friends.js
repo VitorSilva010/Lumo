@@ -110,6 +110,13 @@
   function esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  // Argumento dentro de onclick="fn('...')": esc() sozinho não basta, pois o
+  // navegador decodifica &#39; de volta para ' dentro do atributo e a string
+  // JS quebra. Escapa para JS primeiro e só depois para o atributo HTML.
+  function escJsArg(s) {
+    return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n]/g, ' ')
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
   function isRealId(id) {
     const n = Number(id);
     return Number.isInteger(n) && n > 0 && n < MAX_REAL_ID;
@@ -185,7 +192,7 @@
   function formatBodyWithLinks(text) {
     const safe = esc(text);
     return safe.replace(/(https?:\/\/[^\s<]+)/gi, (url) =>
-      `<a class="pf-msg-link" href="#" onclick="event.stopPropagation(); event.preventDefault(); if(typeof invoke==='function') invoke('open_external_url',{url:'${url.replace(/'/g, "%27")}'});">${url}</a>`
+      `<a class="pf-msg-link" href="#" onclick="event.stopPropagation(); event.preventDefault(); if(typeof invoke==='function') invoke('open_external_url',{url:'${url.replace(/&#39;/g, '%27').replace(/&quot;/g, '%22').replace(/\\/g, '%5C')}'});">${url}</a>`
     );
   }
   function renderBodyHtml(body) {
@@ -394,7 +401,7 @@
             <div class="pf-dm-head-actions">
               <button type="button" class="pf-icon-btn ${themeBarOpen ? 'active' : ''}" id="pf-theme-btn" title="Tema da conversa" onclick="LumoFriends.toggleThemeBar()">${IC.palette}</button>
               <button type="button" class="pf-icon-btn" id="pf-sync-btn" title="Sincronizar agora" onclick="LumoFriends.forceSync()">${IC.sync}</button>
-              <button type="button" class="pf-icon-btn danger ${confirming ? 'confirm' : ''}" id="pf-rem-btn" title="Remover amigo" onclick="LumoFriends.removeFriend('${esc(f.uid)}')">${confirming ? 'Confirmar?' : IC.trash}</button>
+              <button type="button" class="pf-icon-btn danger ${confirming ? 'confirm' : ''}" id="pf-rem-btn" title="Remover amigo" onclick="LumoFriends.removeFriend('${escJsArg(f.uid)}')">${confirming ? 'Confirmar?' : IC.trash}</button>
             </div>
           </div>
 
@@ -496,7 +503,7 @@
           const subCls = unread ? 'unread-preview' : (f.online ? (f.playing ? 'playing' : 'online') : '');
           const initial = (f.display_name || '?').trim().charAt(0).toUpperCase();
           return `
-            <div class="pf-friend-item ${f.online ? '' : 'offline'} ${unread ? 'has-unread' : ''}" onclick="LumoFriends.openDm('${esc(f.uid)}')">
+            <div class="pf-friend-item ${f.online ? '' : 'offline'} ${unread ? 'has-unread' : ''}" onclick="LumoFriends.openDm('${escJsArg(f.uid)}')">
               <div class="pf-avatar-wrap lumo-av">
                 ${renderLumoAvatar(f.color, f.online, f.playing)}
                 <span class="pf-status-dot ${dotCls}"></span>

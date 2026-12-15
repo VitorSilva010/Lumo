@@ -119,6 +119,13 @@
   function esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/'/g,'&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
+  // Argumento dentro de onclick="fn('...')": esc() sozinho não basta, pois o
+  // navegador decodifica &#39; de volta para ' dentro do atributo e a string
+  // JS quebra. Escapa para JS primeiro e só depois para o atributo HTML.
+  function escJsArg(s) {
+    return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/[\r\n]/g, ' ')
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
 
   function renderGameGuardUI() {
     const box = document.getElementById('gg-chips');
@@ -128,10 +135,10 @@
       return;
     }
     const cHtml = customGames.map((e) =>
-      `<button type="button" class="cp-mini" title="Clique para remover" onclick="removeGameGuardEntry('custom','${esc(e)}')">🎮 ${esc(e)} ×</button>`
+      `<button type="button" class="cp-mini" title="Clique para remover" onclick="removeGameGuardEntry('custom','${escJsArg(e)}')">🎮 ${esc(e)} ×</button>`
     ).join('');
     const iHtml = ignoredApps.map((e) =>
-      `<button type="button" class="cp-mini" title="Clique para remover" onclick="removeGameGuardEntry('ignored','${esc(e)}')">🚫 ${esc(e)} ×</button>`
+      `<button type="button" class="cp-mini" title="Clique para remover" onclick="removeGameGuardEntry('ignored','${escJsArg(e)}')">🚫 ${esc(e)} ×</button>`
     ).join('');
     box.innerHTML = cHtml + iHtml;
   }

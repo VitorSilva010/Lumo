@@ -579,13 +579,14 @@
           }
           if (exeUrl && apkUrl) break;
         }
-        if (exeUrl) {
+        // Só https vindo da API: esquema estranho não entra no botão de download.
+        if (exeUrl && /^https:\/\//i.test(exeUrl)) {
           ['exe-dl'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.href = exeUrl;
           });
         }
-        if (apkUrl) {
+        if (apkUrl && /^https:\/\//i.test(apkUrl)) {
           const el = document.getElementById('apk-dl');
           if (el) el.href = apkUrl;
         }

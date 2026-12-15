@@ -9,6 +9,7 @@ const API_BASE = 'https://lumo-ai.sivavieiravitor.workers.dev';
   if (localStorage.getItem('lumo_error_reports') === 'false') return;
   let sent = 0;
   const report = (msg, stack) => {
+    if (localStorage.getItem('lumo_error_reports') === 'false') return; // desligar nas Configurações vale na hora, sem reiniciar
     if (sent >= 5) return; sent++;
     try {
       fetch(API_BASE + '/report-error', {
@@ -47,7 +48,24 @@ let isUpdating = false, pendingAutoUpdate = null;
 let lastCursorX = 0, lastDir = 0, shakeCount = 0, lastShakeReset = Date.now();
 let activeGamePendingHide = false;
 
-let tasks = _safeParse(localStorage.getItem('lumo_tasks'), '[{"text":"Testar a base limpa v1.8","done":false},{"text":"Beber água","done":true}]');
+// Tarefas vêm do localStorage (backup importado) e do sync com o celular:
+// normaliza para {text,done,rewarded} para renderTasks nunca quebrar com
+// item malformado (ex.: text não-string) nem carregar campos extras.
+function normalizeTasks(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const t of list) {
+    if (!t || typeof t.text !== 'string') continue;
+    const text = t.text.trim().slice(0, 500);
+    if (!text) continue;
+    const task = { text, done: t.done === true };
+    if (t.rewarded === true) task.rewarded = true;
+    out.push(task);
+    if (out.length >= 200) break;
+  }
+  return out;
+}
+let tasks = normalizeTasks(_safeParse(localStorage.getItem('lumo_tasks'), '[{"text":"Testar a base limpa v1.8","done":false},{"text":"Beber água","done":true}]'));
 let clipHistory = _safeParse(localStorage.getItem('lumo_clips'), '[]');
 let colorHistory = _safeParse(localStorage.getItem('lumo_colors'), '["#F6B974","#34D399","#67E8F9"]');
 let pocketFiles = [];
@@ -800,7 +818,7 @@ function addTask(e) {
   const input = document.getElementById('new-task-input'), val = input.value.trim(); if (!val) return;
   tasks.push({ text: val, done: false }); input.value = ''; playChirp(520, 680, 0.12); renderTasks();
 }
-function toggleTask(idx) { tasks[idx].done = !tasks[idx].done; if (tasks[idx].done) { playChirp(620, 880, 0.16); hopPill(); window.LumoPoints?.earn(5, 'tarefa concluída'); } renderTasks(); }
+function toggleTask(idx) { tasks[idx].done = !tasks[idx].done; if (tasks[idx].done) { playChirp(620, 880, 0.16); hopPill(); if (!tasks[idx].rewarded) { tasks[idx].rewarded = true; if (window.LumoPoints?.earnTask) window.LumoPoints.earnTask(); else window.LumoPoints?.earn(5, 'tarefa concluída'); } } renderTasks(); }
 function deleteTask(idx) { tasks.splice(idx, 1); renderTasks(); }
 
 // Pomodoro, Lembrete, Café, Respiração e Soneca
@@ -1184,6 +1202,7 @@ function setEyeStyle(style, btnEl) {
 
 // Auto-update
 function toggleAutoUpdate(v) { autoInstallUpdates = v; localStorage.setItem('lumo_autoupdate', String(v)); }
+function toggleErrorReports(v) { localStorage.setItem('lumo_error_reports', String(Boolean(v))); }
 async function checkForUpdates(silent = true) {
   if (!invoke || isUpdating || isShuttingDown) return;
   try {
@@ -1325,7 +1344,7 @@ async function pollMobileCommands() {
   try {
     const res = await fetch(`${API_BASE}/sync`, { headers: { 'x-lumo-pair': syncToken } }); if (!res.ok) return;
     const data = await res.json();
-    if (Array.isArray(data.tasks) && (data.tasksUpdatedAt || 0) > lastRemoteTasksTs) { lastRemoteTasksTs = data.tasksUpdatedAt; isApplyingRemoteSync = true; try { tasks = data.tasks; renderTasks(false); } finally { isApplyingRemoteSync = false; } }
+    if (Array.isArray(data.tasks) && (data.tasksUpdatedAt || 0) > lastRemoteTasksTs) { lastRemoteTasksTs = data.tasksUpdatedAt; isApplyingRemoteSync = true; try { tasks = normalizeTasks(data.tasks); renderTasks(false); } finally { isApplyingRemoteSync = false; } }
     if (typeof data.notes === 'string' && (data.notesUpdatedAt || 0) > lastRemoteNotesTs) { lastRemoteNotesTs = data.notesUpdatedAt; const el = document.getElementById('quick-notes'); if (el && el.value !== data.notes) { el.value = data.notes; localStorage.setItem('lumo_notes', data.notes); } }
     const cmd = data.lastCmd;
     if (cmd && cmd.id && cmd.id !== lastRemoteCmdId && (Date.now() - (cmd.ts || 0)) < 35000) {
@@ -1336,7 +1355,8 @@ async function pollMobileCommands() {
       else if (cmd.action === 'keep_awake') await toggleKeepAwake(!keepAwakeActive);
       else if (cmd.action === 'set_clip' && cmd.value && invoke) { await invoke('set_clipboard_text', { text: String(cmd.value) }); hopPill(); say('Texto recebido do celular!', 2800, true); }
       else if (cmd.action === 'open_url' && cmd.value && invoke) {
-        const u = String(cmd.value);
+        const u = String(cmd.value).trim();
+        if (!/^https?:\/\//i.test(u)) return; // comando remoto só abre http(s)
         const st = typeof isLumoStreamingUrl === 'function' ? isLumoStreamingUrl(u) : null;
         if (st && typeof openLumoStreaming === 'function') await openLumoStreaming(u, st.name);
         else await invoke('open_external_url', { url: u });
@@ -1422,11 +1442,16 @@ window.addEventListener('keydown', e => {
     if (v && typeof openView === 'function') { e.preventDefault(); if (!isExpanded) togglePanel(true); openView(v); }
   }
 });
+// Backup leva só preferências/dados do usuário: nunca credenciais nem plano/licença
+// (plano vem da conta/licença; importar backup de outra pessoa não pode conceder Pro).
+const BACKUP_SKIP_KEY = /token|auth|key|secret|password|session|cookie|credential/i;
+const BACKUP_SKIP_EXACT = new Set(['lumo_pro', 'lumo_is_pro', 'lumo_plan', 'lumo_license_tier']);
+const isBackupKey = (k) => k.startsWith('lumo') && !BACKUP_SKIP_KEY.test(k) && !BACKUP_SKIP_EXACT.has(k);
 function exportLumoBackup() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k && k.startsWith('lumo') && !/token|auth|key/i.test(k)) data[k] = localStorage.getItem(k);
+    if (k && isBackupKey(k)) data[k] = localStorage.getItem(k);
   }
   const blob = new Blob([JSON.stringify({ app: 'lumo', version: 1, data }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1442,7 +1467,7 @@ async function importLumoBackup(file) {
     const parsed = JSON.parse(await file.text());
     if (!parsed || parsed.app !== 'lumo' || !parsed.data) throw new Error('arquivo inválido');
     for (const [k, v] of Object.entries(parsed.data)) {
-      if (k.startsWith('lumo') && !/token|auth|key/i.test(k) && typeof v === 'string') localStorage.setItem(k, v);
+      if (isBackupKey(k) && typeof v === 'string') localStorage.setItem(k, v);
     }
     if (typeof say === 'function') say('Backup importado! Reinicie o Lumo para aplicar tudo.', 3400, true);
   } catch (_) {
@@ -1510,6 +1535,7 @@ setInterval(() => {
   const trayChk = document.getElementById('trayonly-toggle'); if (trayChk) trayChk.checked = trayOnlyMode;
   updateMobileSyncUI();
   document.getElementById('autoupdate-toggle').checked = autoInstallUpdates;
+  const errRepChk = document.getElementById('errorreports-toggle'); if (errRepChk) errRepChk.checked = localStorage.getItem('lumo_error_reports') !== 'false';
   document.getElementById('quick-notes').value = localStorage.getItem('lumo_notes') || '';
 
   updateLiveClock(); updateGreetingUI(); renderMobileQR(); renderColorHistory(); renderTasks(false); applyPlanUI();

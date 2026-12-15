@@ -19,8 +19,14 @@
     let lastTrackId = '';
     let lastEndKey = '';
 
+    // Só origens legítimas do Lumo (site no GitHub Pages ou app Tauri):
+    // o payload inclui o código OAuth repassado do callback, então nunca
+    // vai com targetOrigin '*'. Origem que não bate simplesmente não recebe.
+    const LUMO_ORIGINS = ['https://vitorsilva010.github.io', 'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost'];
     function post(payload) {
-      try { window.parent.postMessage(payload, '*'); } catch (_) {}
+      for (const origin of LUMO_ORIGINS) {
+        try { window.parent.postMessage(payload, origin); } catch (_) {}
+      }
     }
 
     // Repassa callback OAuth gravado por docs/spotify-cb.html (mesmo se COOP limpar window.opener)
@@ -157,6 +163,7 @@
     }
 
     window.addEventListener('message', (ev) => {
+      if (!LUMO_ORIGINS.includes(ev.origin)) return; // comando/token só do Lumo
       const m = ev.data || {};
       if (!m || !m.type) return;
       if (m.type === 'sp-init') {

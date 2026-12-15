@@ -23,7 +23,8 @@
     } else if (typeof raw.equipped === 'string' && CATALOG.some((i) => i.id === raw.equipped)) {
       slots[slotOf(raw.equipped)] = raw.equipped; // migração do slot único antigo
     }
-    return { balance, owned, lastDay: typeof raw.lastDay === 'string' ? raw.lastDay : '', equippedSlots: slots };
+    const taskEarned = Number.isFinite(Number(raw.taskEarned)) ? Math.max(0, Math.floor(Number(raw.taskEarned))) : 0;
+    return { balance, owned, lastDay: typeof raw.lastDay === 'string' ? raw.lastDay : '', equippedSlots: slots, taskDay: typeof raw.taskDay === 'string' ? raw.taskDay : '', taskEarned };
   };
   const save = (s) => localStorage.setItem('lumo_points', JSON.stringify(s));
   const pro = () => (typeof isPro !== 'undefined' && isPro) || localStorage.getItem('lumo_pro') === 'true';
@@ -38,9 +39,30 @@
     if (typeof say === 'function') say('+' + amt + ' pontos Lumo (' + reason + ')', 2600, true);
   }
 
+  const todayKey = () => { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }; // dia local, não UTC
+
+  // Pontos por tarefa com teto diário: apagar e recriar a mesma tarefa não vira farm.
+  const TASK_POINTS = 5, TASK_DAILY_CAP = 25;
+  function earnTask() {
+    const s = load();
+    const today = todayKey();
+    if (s.taskDay !== today) { s.taskDay = today; s.taskEarned = 0; }
+    if (s.taskEarned >= TASK_DAILY_CAP) {
+      save(s);
+      if (typeof say === 'function') say('Teto diário de pontos por tarefas atingido. Amanhã tem mais!', 3000, true);
+      return false;
+    }
+    const amt = Math.min(TASK_POINTS, TASK_DAILY_CAP - s.taskEarned);
+    s.taskEarned += amt;
+    s.balance += amt;
+    save(s);
+    render();
+    if (typeof say === 'function') say('+' + amt + ' pontos Lumo (tarefa concluída)', 2600, true);
+    return true;
+  }
+
   // Bônus diário por abrir o Lumo
-  const _now = new Date();
-  const today = _now.getFullYear() + '-' + String(_now.getMonth() + 1).padStart(2, '0') + '-' + String(_now.getDate()).padStart(2, '0'); // dia local, não UTC
+  const today = todayKey();
   const s0 = load();
   if (s0.lastDay !== today) { s0.lastDay = today; s0.balance += 10; save(s0); }
 
@@ -102,5 +124,5 @@
     acc.textContent = owned.includes('acessorio-chapeu') ? '🎉' : (owned.includes('acessorio-oculos') ? '🕶️' : '');
   }
   setTimeout(applyCosmetics, 1500);
-  window.LumoPoints = { earn, balance: () => load().balance, owned: () => load().owned, applyCosmetics };
+  window.LumoPoints = { earn, earnTask, balance: () => load().balance, owned: () => load().owned, applyCosmetics };
 })();
