@@ -9718,8 +9718,6 @@ body.surface-light #panel select {
 .hub-tile::before, .hero-bento::before, .mini-media-strip::before, .card::before, .motd-card::before, .news-card::before { transition: opacity .18s ease !important; }
 /* Acessibilidade */
 :focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px !important; }
-button, .btn-primary, .btn-ghost { min-height: 34px; }
-input[type="text"], input[type="password"], input[type="search"], select, textarea { min-height: 36px; }
 /* Configurações por grupos */
 #view-config.active { display: flex; flex-direction: column; gap: 10px; }
 .cfg-group-title { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 2px -2px; }
