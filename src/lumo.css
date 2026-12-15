@@ -9789,3 +9789,7 @@ input[type="text"], input[type="password"], input[type="search"], select, textar
 #lumo-pill.dancing .eye, #lumo-pill.dancing .lumo-eye { animation: lumoEyeDance 0.9s ease-in-out infinite !important; }
 #lumo-pill.dancing .eye:last-child, #lumo-pill.dancing .lumo-eye:last-child { animation-delay: 0.12s !important; }
 @keyframes lumoEyeDance { 0%,100% { transform: translateY(0) scaleY(1); } 30% { transform: translateY(-2px) scaleY(1.15); } 55% { transform: translateY(1px) scaleY(.85); } 75% { transform: translateY(-1px) scaleY(1.05); } }
+
+/* Olhos originais da música: um cai, outro fica de pé */
+#lumo-pill.dancing .eye, #lumo-pill.dancing .lumo-eye { animation: musicBob 0.52s infinite alternate cubic-bezier(0.22, 1, 0.36, 1) !important; }
+#lumo-pill.dancing .eye.right, #lumo-pill.dancing .lumo-eye:last-child { animation-delay: 0.26s !important; }
