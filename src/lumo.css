@@ -9778,3 +9778,8 @@ input[type="text"], input[type="password"], input[type="search"], select, textar
 #view-config > .card { margin: 0; }
 .cfg-group-title { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 2px -2px; }
 .cfg-group-title:first-child { margin-top: 0; }
+
+/* Rolagem sem elementos andando */
+.view, .view *, .home-scroll, .home-scroll * { animation-timeline: none !important; }
+.view.active { transform: none !important; }
+.view .card, .view .hub-tile, .view .hero-bento { transition-property: opacity, background-color, border-color, box-shadow !important; }
