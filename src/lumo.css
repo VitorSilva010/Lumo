@@ -191,7 +191,7 @@ svg.ic-lg { width: 18px; height: 18px; }
 
 /* === PAINEL === */
 #panel {
-  position: relative; display: none; margin-top: 10px; width: 432px; height: 556px;
+  position: relative; display: none; margin-top: 10px; width: min(432px, calc(100vw - 20px)); height: min(556px, calc(100vh - 96px));
   border-radius: 24px; background-color: var(--bg-panel);
   background-image: radial-gradient(ellipse 85% 32% at 50% -5%, var(--accent-soft), transparent 72%);
   border: 1px solid var(--border-strong);
@@ -221,7 +221,7 @@ svg.ic-lg { width: 18px; height: 18px; }
 .circle-btn.recording { background: rgba(248,113,113,0.2); border-color: var(--danger); color: var(--danger); }
 
 /* Views */
-.view { display: none; flex: 1; min-height: 0; padding: 12px 13px 26px; overflow-y: auto; flex-direction: column; gap: 10px; }
+.view { display: none; flex: 1; min-height: 0; min-width: 0; padding: 12px 13px 26px; overflow-y: auto; overflow-x: hidden; flex-direction: column; gap: 10px; }
 .view.active { display: flex; animation: viewEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
 .view > * { flex-shrink: 0; }
 #view-ia > #chat-box { flex-shrink: 1; min-height: 0; }
