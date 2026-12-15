@@ -9757,3 +9757,6 @@ input, select, textarea { max-width: 100%; }
 #view-resumo #lumo-steam-card { order: 8; padding: 10px 14px !important; }
 #view-resumo .telemetry-grid { opacity: .85; }
 #view-resumo .card { border-radius: 18px; }
+
+/* Dança em ritmo calmo */
+#lumo-pill.dancing { animation: lumoDance 1.6s ease-in-out infinite !important; }
