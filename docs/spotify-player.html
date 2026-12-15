@@ -35,10 +35,8 @@
         const raw = localStorage.getItem('lumo_sp_cb_payload');
         if (!raw) return;
         const p = JSON.parse(raw);
-        if (p && p.ts && (Date.now() - p.ts) < 120000) {
-          localStorage.removeItem('lumo_sp_cb_payload');
-          post(p);
-        }
+        localStorage.removeItem('lumo_sp_cb_payload'); // código OAuth nunca fica gravado
+        if (p && p.ts && (Date.now() - p.ts) < 120000) post(p);
       } catch (_) {}
     }
     window.addEventListener('storage', (e) => {

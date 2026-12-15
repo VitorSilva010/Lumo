@@ -246,7 +246,8 @@ fn is_msix_packaged() -> bool {
 }
 
 #[tauri::command]
-async fn check_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
+async fn check_update(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
+    ensure_main_window(&window)?;
     if is_msix_packaged() {
         return Ok(None);
     }
@@ -287,10 +288,14 @@ async fn install_update(window: tauri::WebviewWindow, app: tauri::AppHandle) -> 
 #[tauri::command]
 fn open_external_url(window: tauri::WebviewWindow, url: String) -> Result<(), String> {
     ensure_internal_window(&window)?;
-    if !url.starts_with("https://") && !url.starts_with("http://") {
+    let parsed = tauri::Url::parse(url.trim()).map_err(|_| "URL inválida.".to_string())?;
+    if parsed.scheme() != "https" && parsed.scheme() != "http" {
         return Err("URL inválida.".to_string());
     }
-    open_url_os(&url)
+    if url.chars().any(|c| c == '"' || c.is_control() || c == ' ') {
+        return Err("URL inválida.".to_string());
+    }
+    open_url_os(parsed.as_str())
 }
 
 #[cfg(windows)]
@@ -298,8 +303,8 @@ fn open_url_os(url: &str) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     use std::process::Command;
 
-    Command::new("cmd")
-        .args(["/C", "start", "", url])
+    Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", url])
         .creation_flags(0x08000000)
         .spawn()
         .map_err(|e| e.to_string())?;
@@ -371,7 +376,8 @@ async fn get_media_info() -> Option<MediaInfo> {
 }
 
 #[tauri::command]
-fn media_control(action: String) {
+fn media_control(window: tauri::WebviewWindow, action: String) {
+    if ensure_internal_window(&window).is_err() { return; }
     send_media_key(&action);
 }
 
@@ -443,11 +449,11 @@ fn save_file_bytes(window: tauri::WebviewWindow, filename: String, bytes: Vec<u8
     dir.push("Lumo_Arquivos");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
-    let stem = safe_name.trim().trim_end_matches('.').to_string();
+    let stem = safe_name.trim().trim_end_matches(['.', ' ']).to_string();
     let base_name = if stem.is_empty() || stem == "." || stem == ".." { "arquivo_lumo.bin".to_string() } else { stem };
     let lower = base_name.to_ascii_lowercase();
     let ext = lower.rsplit('.').next().unwrap_or("");
-    if matches!(ext, "exe" | "bat" | "cmd" | "ps1" | "lnk" | "msi" | "com" | "scr" | "vbs" | "js" | "jar" | "dll") {
+    if matches!(ext, "exe" | "bat" | "cmd" | "ps1" | "lnk" | "msi" | "com" | "scr" | "vbs" | "js" | "jar" | "dll" | "hta" | "reg" | "url" | "wsf" | "msc" | "cpl" | "inf" | "pif" | "gadget") {
         return Err("Tipo de arquivo não permitido.".to_string());
     }
     let stem_only = lower.split('.').next().unwrap_or("");
@@ -472,7 +478,8 @@ fn save_file_bytes(window: tauri::WebviewWindow, filename: String, bytes: Vec<u8
 
 
 #[tauri::command]
-fn set_keep_awake(enabled: bool) -> Result<bool, String> {
+fn set_keep_awake(window: tauri::WebviewWindow, enabled: bool) -> Result<bool, String> {
+    ensure_main_window(&window)?;
     apply_keep_awake(enabled);
     Ok(enabled)
 }
@@ -1293,7 +1300,8 @@ fn agent_move_to_trash(window: tauri::WebviewWindow, path: String) -> Result<Str
         let rel = target.strip_prefix(&base).unwrap_or(&target);
         if let Some(first) = rel.components().next() {
             let name = first.as_os_str().to_string_lossy().to_lowercase();
-            if ["appdata", ".ssh", ".gnupg", "onedrive"].contains(&name.as_str()) {
+            if ["appdata", ".ssh", ".gnupg", "onedrive"].contains(&name.as_str())
+                || (rel.components().count() == 1 && target.is_dir() && ["documents", "desktop", "downloads", "pictures", "music", "videos", "documentos", "area de trabalho", "imagens"].contains(&name.as_str())) {
                 return Err("Por segurança, o Lumo não move pastas de sistema para a Lixeira.".to_string());
             }
         }
@@ -1456,10 +1464,11 @@ fn navigate_lumo_stream(window: tauri::WebviewWindow, app: tauri::AppHandle, url
         return Err("Apenas links HTTPS são suportados.".to_string());
     }
     let parsed_url = tauri::Url::parse(&trimmed).map_err(|e| format!("URL inválida: {}", e))?;
-    if let Some(stage) = app.get_webview("lv-stage") {
-        stage
+    match app.get_webview("lv-stage") {
+        Some(stage) => stage
             .navigate(parsed_url)
-            .map_err(|e| format!("Falha ao navegar: {}", e))?;
+            .map_err(|e| format!("Falha ao navegar: {}", e))?,
+        None => return Err("Janela de streaming não está aberta.".to_string()),
     }
     if let Some(win) = app.get_window("lumo_stream") {
         if !title.trim().is_empty() {
@@ -1470,13 +1479,14 @@ fn navigate_lumo_stream(window: tauri::WebviewWindow, app: tauri::AppHandle, url
 }
 
 #[tauri::command]
-fn toggle_stream_sidebar(app: tauri::AppHandle, collapsed: Option<bool>) -> Result<bool, String> {
+fn toggle_stream_sidebar(window: tauri::WebviewWindow, app: tauri::AppHandle, collapsed: Option<bool>) -> Result<bool, String> {
+    ensure_internal_window(&window)?;
     let next = match collapsed {
         Some(v) => {
             LUMO_STREAM_COLLAPSED.store(v, std::sync::atomic::Ordering::Relaxed);
             v
         }
-        None => LUMO_STREAM_COLLAPSED.load(std::sync::atomic::Ordering::Relaxed),
+        None => { let v = !LUMO_STREAM_COLLAPSED.load(std::sync::atomic::Ordering::Relaxed); LUMO_STREAM_COLLAPSED.store(v, std::sync::atomic::Ordering::Relaxed); v }
     };
     if let Some(win) = app.get_window("lumo_stream") {
         if let (Ok(sz), Ok(sc)) = (win.inner_size(), win.scale_factor()) {
@@ -1489,7 +1499,8 @@ fn toggle_stream_sidebar(app: tauri::AppHandle, collapsed: Option<bool>) -> Resu
 }
 
 #[tauri::command]
-fn close_lumo_stream_window(app: tauri::AppHandle) -> Result<(), String> {
+fn close_lumo_stream_window(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
+    ensure_internal_window(&window)?;
     if let Some(win) = app.get_window("lumo_stream") {
         let _ = win.close();
     }
@@ -1497,7 +1508,8 @@ fn close_lumo_stream_window(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn close_watch_party_window(app: tauri::AppHandle) -> Result<(), String> {
+fn close_watch_party_window(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
+    ensure_internal_window(&window)?;
     if let Some(win) = app.get_webview_window("watch_party") {
         let _ = win.destroy();
     }
@@ -1539,38 +1551,52 @@ fn clear_session_token(window: tauri::WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn open_watch_party_window(app: tauri::AppHandle, room_code: String, room_title: String) -> Result<(), String> {
-    let title = if room_title.trim().is_empty() {
-        format!("Lumo Video — Sala {}", room_code)
-    } else {
-        format!("{} ({}) — Lumo Video", room_title.trim(), room_code)
-    };
-    if let Some(win) = app.get_webview_window("watch_party") {
-        let _ = win.set_title(&title);
-        let _ = win.show();
-        let _ = win.unminimize();
-        let _ = win.set_focus();
-        let _ = win.emit("wp-switch-room", room_code);
-        return Ok(());
-    }
-    let _win = tauri::WebviewWindowBuilder::new(
-        &app,
-        "watch_party",
-        tauri::WebviewUrl::App(std::path::PathBuf::from("watch-party.html"))
-    )
-    .title(&title)
-    .inner_size(1140.0, 680.0)
-    .min_inner_size(820.0, 520.0)
-    .center()
-    .resizable(true)
-        .additional_browser_args("--autoplay-policy=no-user-gesture-required")
-    .build()
-    .map_err(|e| format!("Não foi possível abrir a janela do Lumo Video: {}", e))?;
-    Ok(())
+async fn open_watch_party_window(window: tauri::WebviewWindow, app: tauri::AppHandle, room_code: String, room_title: String) -> Result<(), String> {
+    ensure_internal_window(&window)?;
+    // Criar janela fora da main thread pode travar no Windows (mesmo bug dos streamings).
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+    let app_main = app.clone();
+    app.run_on_main_thread(move || {
+        let res = (|| -> Result<(), String> {
+            let title = if room_title.trim().is_empty() {
+                format!("Lumo Video — Sala {}", room_code)
+            } else {
+                format!("{} ({}) — Lumo Video", room_title.trim(), room_code)
+            };
+            if let Some(win) = app_main.get_webview_window("watch_party") {
+                let _ = win.set_title(&title);
+                let _ = win.show();
+                let _ = win.unminimize();
+                let _ = win.set_focus();
+                let _ = win.emit("wp-switch-room", room_code.clone());
+                return Ok(());
+            }
+            tauri::WebviewWindowBuilder::new(
+                &app_main,
+                "watch_party",
+                tauri::WebviewUrl::App(std::path::PathBuf::from("watch-party.html")),
+            )
+            .title(&title)
+            .inner_size(1140.0, 680.0)
+            .min_inner_size(820.0, 520.0)
+            .center()
+            .resizable(true)
+            .additional_browser_args("--autoplay-policy=no-user-gesture-required")
+            .build()
+            .map_err(|e| format!("Não foi possível abrir a janela do Lumo Video: {}", e))?;
+            Ok(())
+        })();
+        let _ = tx.send(res);
+    })
+    .map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or_else(|_| Err("Falha ao abrir o Lumo Video.".to_string())))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn set_obs_invisible(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+fn set_obs_invisible(window: tauri::WebviewWindow, app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    ensure_main_window(&window)?;
     if let Some(win) = app.get_webview_window("main") {
         win.set_content_protected(enabled)
             .map_err(|e| format!("Falha ao configurar proteção de captura: {}", e))?;
@@ -1579,34 +1605,47 @@ fn set_obs_invisible(app: tauri::AppHandle, enabled: bool) -> Result<(), String>
 }
 
 #[tauri::command]
-async fn open_youtube_login(app: tauri::AppHandle) -> Result<(), String> {
-    if let Some(win) = app.get_webview_window("youtube_login") {
-        let _ = win.show();
-        let _ = win.unminimize();
-        let _ = win.set_focus();
-        return Ok(());
-    }
-    let url = tauri::Url::parse(
-        "https://accounts.google.com/ServiceLogin?service=youtube&continue=https://www.youtube.com/"
-    ).map_err(|e| e.to_string())?;
-    let win = tauri::WebviewWindowBuilder::new(&app, "youtube_login", tauri::WebviewUrl::External(url))
-        .title("Conectar YouTube Premium — Lumo")
-        .inner_size(520.0, 680.0)
-        .center()
-        .resizable(true)
-        .additional_browser_args("--autoplay-policy=no-user-gesture-required")
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36")
-        .build()
-        .map_err(|e| format!("Não foi possível abrir a janela do YouTube: {}", e))?;
-    let main_handle = app.clone();
-    win.on_window_event(move |ev| {
-        if let tauri::WindowEvent::Destroyed = ev {
-            if let Some(main_win) = main_handle.get_webview_window("main") {
-                let _ = main_win.emit("yt-login-closed", ());
+async fn open_youtube_login(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
+    ensure_main_window(&window)?;
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+    let app_main = app.clone();
+    app.run_on_main_thread(move || {
+        let res = (|| -> Result<(), String> {
+            if let Some(win) = app_main.get_webview_window("youtube_login") {
+                let _ = win.show();
+                let _ = win.unminimize();
+                let _ = win.set_focus();
+                return Ok(());
             }
-        }
-    });
-    Ok(())
+            let url = tauri::Url::parse(
+                "https://accounts.google.com/ServiceLogin?service=youtube&continue=https://www.youtube.com/",
+            )
+            .map_err(|e| e.to_string())?;
+            let win = tauri::WebviewWindowBuilder::new(&app_main, "youtube_login", tauri::WebviewUrl::External(url))
+                .title("Conectar YouTube Premium — Lumo")
+                .inner_size(520.0, 680.0)
+                .center()
+                .resizable(true)
+                .additional_browser_args("--autoplay-policy=no-user-gesture-required")
+                .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36")
+                .build()
+                .map_err(|e| format!("Não foi possível abrir a janela do YouTube: {}", e))?;
+            let main_handle = app_main.clone();
+            win.on_window_event(move |ev| {
+                if let tauri::WindowEvent::Destroyed = ev {
+                    if let Some(main_win) = main_handle.get_webview_window("main") {
+                        let _ = main_win.emit("yt-login-closed", ());
+                    }
+                }
+            });
+            Ok(())
+        })();
+        let _ = tx.send(res);
+    })
+    .map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or_else(|_| Err("Falha ao abrir o login do YouTube.".to_string())))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[derive(serde::Deserialize, serde::Serialize, Clone)]
@@ -1851,7 +1890,8 @@ fn clean_download_name(file_name: &str, ext: &str) -> String {
 }
 
 #[tauri::command]
-fn get_active_downloads() -> DownloadStatus {
+fn get_active_downloads(window: tauri::WebviewWindow) -> DownloadStatus {
+    if ensure_main_window(&window).is_err() { return DownloadStatus { active: Vec::new(), completed: Vec::new() }; }
     let dir = get_downloads_dir();
     let now = Instant::now();
     let tracker_mutex = DOWNLOAD_TRACKER.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
@@ -1958,7 +1998,8 @@ fn get_active_downloads() -> DownloadStatus {
 }
 
 #[tauri::command]
-fn open_downloads_folder(file_name: Option<String>) -> Result<(), String> {
+fn open_downloads_folder(window: tauri::WebviewWindow, file_name: Option<String>) -> Result<(), String> {
+    ensure_main_window(&window)?;
     let dir = get_downloads_dir();
     #[cfg(windows)]
     {
@@ -2005,7 +2046,8 @@ struct HitTestConfig {
 static HIT_TEST_STATE: std::sync::OnceLock<Mutex<HitTestConfig>> = std::sync::OnceLock::new();
 
 #[tauri::command]
-fn set_hit_rects(rects: Vec<HitRect>, enabled: bool) {
+fn set_hit_rects(window: tauri::WebviewWindow, rects: Vec<HitRect>, enabled: bool) {
+    if ensure_main_window(&window).is_err() { return; }
     let state = HIT_TEST_STATE.get_or_init(|| {
         Mutex::new(HitTestConfig {
             enabled: false,
@@ -2043,9 +2085,7 @@ fn spawn_hit_test_loop(handle: tauri::AppHandle) {
     std::thread::spawn(move || {
         let mut last_ignored = false;
         loop {
-            let win = handle
-                .get_webview_window("main")
-                .or_else(|| handle.webview_windows().values().next().cloned());
+            let win = handle.get_webview_window("main");
 
             let Some(window) = win else {
                 std::thread::sleep(Duration::from_millis(200));

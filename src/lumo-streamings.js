@@ -13,8 +13,9 @@
   ];
 
   window.isLumoStreamingUrl = function isLumoStreamingUrl(url) {
-    const low = String(url || '').toLowerCase();
-    return STREAMINGS.find((s) => low.includes(s.host)) || null;
+    let host = '';
+    try { host = new URL(String(url || '')).hostname.toLowerCase(); } catch (_) { return null; }
+    return STREAMINGS.find((s) => host === s.host || host.endsWith('.' + s.host)) || null;
   };
 
   const SEARCH_URLS = {

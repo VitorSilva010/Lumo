@@ -310,6 +310,7 @@
   }
 
   function renderWpPlayer(ytId) {
+    ytId = extractYtId(ytId) || (/^[A-Za-z0-9_-]{6,20}$/.test(String(ytId||'')) ? String(ytId) : '');
     if (!ytId || ytId === wpCurrentYt) return;
     wpCurrentYt = ytId;
     const stage = document.getElementById('wp-stage');
@@ -327,9 +328,10 @@
       return;
     }
     box.innerHTML = wpMsgs.slice(-40).map((m) => {
-      const col = m.sender_color || 'var(--accent)';
-      const nm = (m.sender_name || m.name || 'Lumo').replace(/</g, '&lt;');
-      const txt = String(m.body || '').replace(/</g, '&lt;');
+      const col = /^#[0-9a-fA-F]{6}$/.test(m.sender_color || '') ? m.sender_color : 'var(--accent)';
+      const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const nm = escHtml(m.sender_name || m.name || 'Lumo');
+      const txt = escHtml(m.body);
       return `<div class="wp-msg"><b style="color:${col}">${nm}</b>${txt}</div>`;
     }).join('');
     box.scrollTop = box.scrollHeight;

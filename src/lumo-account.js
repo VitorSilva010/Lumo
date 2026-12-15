@@ -15,7 +15,8 @@
   /* LUMO_AUTH_FETCH_INTERCEPTOR */
   window.fetch = async function lumoAuthFetch(input, init = {}) {
     const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-    if (urlStr.startsWith(API)) {
+    let sameOrigin = false; try { sameOrigin = new URL(urlStr, location.href).origin === new URL(API).origin; } catch (_) {}
+    if (sameOrigin) {
       await tokenReady;
       const headers = new Headers(init.headers || (typeof input !== 'string' && input?.headers) || {});
       if (!headers.has('X-Lumo-Client')) headers.set('X-Lumo-Client', 'lumo-desktop-v1');

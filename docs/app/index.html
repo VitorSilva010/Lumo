@@ -1368,7 +1368,7 @@
       inp.value = '';
       renderTasks(true);
     }
-    function toggleTask(i) { tasks[i].done = !tasks[i].done; renderTasks(true); }
+    function toggleTask(i) { tasks[i].done = !tasks[i].done; if (tasks[i].done) tasks[i].rewarded = true; renderTasks(true); }
     function delTask(i) { tasks.splice(i, 1); renderTasks(true); }
     function onNotesInput(val) {
       localStorage.setItem('lm_notes', val);
@@ -1526,7 +1526,7 @@
           : fmtLastSeen(f.last_seen);
         const stCls = f.online ? (f.playing ? 'playing' : 'online') : '';
         pane.setAttribute('data-chat-theme', getMobChatTheme(f.room_code));
-        pane.style.setProperty('--friend-col', f.color || '#34d399');
+        pane.style.setProperty('--friend-col', safeColor(f.color, '#34d399'));
         pane.innerHTML = `
           <div class="card" style="padding:10px 11px;">
             <div class="row" style="justify-content:space-between;">
@@ -1588,7 +1588,7 @@
             const init = (f.display_name || '?').trim().charAt(0).toUpperCase();
             return `
               <div class="friend-item ${f.online ? '' : 'offline'} ${unread ? 'has-unread' : ''}" onclick="openFriendDm('${escJsArg(f.uid)}')">
-                <div class="avatar-wrap" style="background:${esc(f.color || '#f6b974')};">
+                <div class="avatar-wrap" style="background:${safeColor(f.color, '#f6b974')};">
                   ${esc(init)}
                   <span class="status-dot ${dotCls}"></span>
                 </div>
@@ -2215,10 +2215,14 @@
       const params = new URLSearchParams(window.location.search);
       const pairParam = params.get('pair');
       if (pairParam && pairParam.trim().length >= 6) {
-        pairToken = pairParam.trim().toUpperCase();
-        localStorage.setItem('lm_token', pairToken);
+        const incoming = pairParam.trim().toUpperCase();
         history.replaceState({}, '', window.location.pathname);
-        toast('Pareado com ' + pairToken + ' ');
+        const already = pairToken && pairToken !== incoming;
+        if (confirm((already ? 'Trocar o PC pareado para o código ' : 'Parear este celular com o código ') + incoming + '?')) {
+          pairToken = incoming;
+          localStorage.setItem('lm_token', pairToken);
+          toast('Pareado com ' + pairToken + ' ');
+        }
       }
 
       updatePairUI();

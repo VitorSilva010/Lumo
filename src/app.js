@@ -6,7 +6,6 @@ const invoke = window.__TAURI__?.core?.invoke || null;
 const listen = window.__TAURI__?.event?.listen || null;
 const API_BASE = 'https://lumo-ai.sivavieiravitor.workers.dev';
 (function initErrorReporter() {
-  if (localStorage.getItem('lumo_error_reports') === 'false') return;
   let sent = 0;
   const report = (msg, stack) => {
     if (localStorage.getItem('lumo_error_reports') === 'false') return; // desligar nas Configurações vale na hora, sem reiniciar
@@ -66,8 +65,8 @@ function normalizeTasks(list) {
   return out;
 }
 let tasks = normalizeTasks(_safeParse(localStorage.getItem('lumo_tasks'), '[{"text":"Testar a base limpa v1.8","done":false},{"text":"Beber água","done":true}]'));
-let clipHistory = _safeParse(localStorage.getItem('lumo_clips'), '[]');
-let colorHistory = _safeParse(localStorage.getItem('lumo_colors'), '["#F6B974","#34D399","#67E8F9"]');
+let clipHistory = (() => { const v = _safeParse(localStorage.getItem('lumo_clips'), '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 40) : []; })();
+let colorHistory = (() => { const v = _safeParse(localStorage.getItem('lumo_colors'), '["#F6B974","#34D399","#67E8F9"]'); const ok = Array.isArray(v) ? v.filter(x => typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x)).slice(0, 6) : []; return ok.length ? ok : ['#F6B974', '#34D399', '#67E8F9']; })();
 let pocketFiles = [];
 
 const viewTitles = {
@@ -751,7 +750,7 @@ function renderColorHistory() {
   const box = document.getElementById('color-history'); box.innerHTML = '';
   colorHistory.forEach(hex => {
     const btn = document.createElement('button'); btn.className = 'color-chip';
-    btn.innerHTML = `<span class="swatch-dot" style="background:${hex}"></span><span>${hex}</span>`;
+    const dot = document.createElement('span'); dot.className = 'swatch-dot'; dot.style.background = hex; const lbl = document.createElement('span'); lbl.textContent = hex; btn.append(dot, lbl);
     btn.onclick = async () => { if (invoke) await invoke('set_clipboard_text', { text: hex }); playChirp(620, 860, 0.14); say(`Cor ${hex} copiada!`, 2000, true); };
     box.appendChild(btn);
   });
@@ -1314,11 +1313,16 @@ async function wakeFromGame() {
 
 // Ponte Mobile (PWA)
 let syncToken = localStorage.getItem('lumo_sync_token') || '', lastRemoteTasksTs = 0, lastRemoteNotesTs = 0, lastRemoteCmdId = '';
+// Tokens antigos foram enviados a um serviço externo de QR: rotaciona uma vez (re-parear o celular).
+if (syncToken && localStorage.getItem('lumo_sync_token_rotated_v4223') !== '1') {
+  syncToken = '';
+  localStorage.setItem('lumo_sync_token_rotated_v4223', '1');
+}
 function createPairCode() { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const buf = new Uint8Array(10); crypto.getRandomValues(buf); let o = 'LUMO-'; for (const b of buf) o += c[b % c.length]; return o; }
 function renderMobileQR() {
   if (!syncToken) { syncToken = createPairCode(); localStorage.setItem('lumo_sync_token', syncToken); }
-  const url = 'https://vitorsilva010.github.io/Lumo/app/?pair=' + encodeURIComponent(syncToken);
-  document.getElementById('mob-qr-img').src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=6&data=' + encodeURIComponent(url);
+  const qrImg = document.getElementById('mob-qr-img');
+  if (qrImg) { qrImg.removeAttribute('src'); qrImg.alt = 'Use o código abaixo ou copie o link de pareamento'; qrImg.style.display = 'none'; }
   document.getElementById('mob-token-text').textContent = syncToken;
 }
 async function copyMobileUrl() { const u = 'https://vitorsilva010.github.io/Lumo/app/?pair=' + encodeURIComponent(syncToken); if (invoke) await invoke('set_clipboard_text', { text: u }); say('Link copiado!', 2000, true); }
@@ -1445,7 +1449,7 @@ window.addEventListener('keydown', e => {
 // Backup leva só preferências/dados do usuário: nunca credenciais nem plano/licença
 // (plano vem da conta/licença; importar backup de outra pessoa não pode conceder Pro).
 const BACKUP_SKIP_KEY = /token|auth|secret|password|session|cookie|credential|license|(^|_)key(_|$)/i;
-const BACKUP_SKIP_EXACT = new Set(['lumo_pro', 'lumo_is_pro', 'lumo_plan', 'lumo_license_tier']);
+const BACKUP_SKIP_EXACT = new Set(['lumo_pro', 'lumo_is_pro', 'lumo_plan', 'lumo_license_tier', 'lumo_pro_clip_hist', 'lumo_clips']);
 const isBackupKey = (k) => k.startsWith('lumo') && !BACKUP_SKIP_KEY.test(k) && !BACKUP_SKIP_EXACT.has(k);
 function exportLumoBackup() {
   const data = {};
@@ -1467,7 +1471,9 @@ async function importLumoBackup(file) {
     const parsed = JSON.parse(await file.text());
     if (!parsed || parsed.app !== 'lumo' || !parsed.data) throw new Error('arquivo inválido');
     for (const [k, v] of Object.entries(parsed.data)) {
-      if (isBackupKey(k) && typeof v === 'string') localStorage.setItem(k, v);
+      if (!isBackupKey(k) || typeof v !== 'string' || v.length > 200000) continue;
+      if (k === 'lumo_colors') { try { const arr = JSON.parse(v); if (!Array.isArray(arr) || !arr.every(x => typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x))) continue; } catch (_) { continue; } }
+      localStorage.setItem(k, v);
     }
     if (typeof say === 'function') say('Backup importado! Reinicie o Lumo para aplicar tudo.', 3400, true);
   } catch (_) {

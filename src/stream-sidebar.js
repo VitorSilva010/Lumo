@@ -87,7 +87,7 @@
       return;
     }
     feed.innerHTML = msgs.slice(-60).map((m) =>
-      `<div class="sb-msg"><b style="color:${esc(m.sender_color || '#f6b974')}">${esc(m.sender_name || m.name || 'Lumo')}</b>${esc(m.body)}</div>`
+      `<div class="sb-msg"><b style="color:${/^#[0-9a-fA-F]{6}$/.test(m.sender_color || '') ? m.sender_color : '#f6b974'}">${esc(m.sender_name || m.name || 'Lumo')}</b>${esc(m.body)}</div>`
     ).join('');
     feed.scrollTop = feed.scrollHeight;
   }
