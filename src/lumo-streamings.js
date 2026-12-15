@@ -48,7 +48,8 @@
       if (typeof hopPill === 'function') hopPill();
       if (typeof say === 'function') say(`Abrindo ${title || 'Lumo Video'} com DRM!`, 2400, true);
     } catch (err) {
-      if (typeof say === 'function') say('Erro ao abrir Lumo Video: ' + err, 3200, true);
+      try { await invoke('open_external_url', { url }); if (typeof say === 'function') say(`Abrindo ${title || 'streaming'} no navegador.`, 3000, true); }
+      catch (_) { if (typeof say === 'function') say('Erro ao abrir Lumo Video: ' + err, 4200, true); }
     }
   };
 
