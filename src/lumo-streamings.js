@@ -48,6 +48,7 @@
     }
     const mySeq = ++streamOpenSeq;
     let fellBack = false;
+    if (typeof say === 'function') say(`Abrindo ${title || 'streaming'} no Lumo...`, 4000, true);
     // Se a janela interna travar (Promise pendurada), o timeout aciona o
     // fallback; se ela abrir atrasada depois do fallback, fecha pra não duplicar.
     const internal = invoke('open_lumo_stream_window', { url, title: title || 'Streaming', collapsed })
@@ -62,12 +63,12 @@
     try {
       await Promise.race([
         internal,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 15000))
       ]);
     } catch (err) {
       if (mySeq !== streamOpenSeq) return;
       fellBack = true;
-      try { await invoke('open_external_url', { url }); if (typeof say === 'function') say(`Abrindo ${title || 'streaming'} no navegador.`, 3000, true); }
+      try { await invoke('open_external_url', { url }); if (typeof say === 'function') say(`Janela interna falhou (${String(err && err.message || err).slice(0, 120)}). Abrindo no navegador.`, 7000, true); }
       catch (_) {
         const win = window.open(url, '_blank', 'noopener');
         if (!win && typeof say === 'function') say('Erro ao abrir Lumo Video: ' + err, 4200, true);

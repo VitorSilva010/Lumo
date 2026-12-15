@@ -1443,7 +1443,27 @@ async fn open_lumo_stream_window(
     let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
     let app_main = app.clone();
     app.run_on_main_thread(move || {
-        let res = open_lumo_stream_on_main(&app_main, parsed_url, &win_title);
+        let res = open_lumo_stream_on_main(&app_main, parsed_url.clone(), &win_title).or_else(|multi_err| {
+            // Multi-webview falhou: janela interna simples com o streaming,
+            // pra nao cair no navegador (sem sidebar, mas dentro do Lumo).
+            if let Some(win) = app_main.get_webview_window("lumo_stream_single") {
+                let _ = win.navigate(parsed_url.clone());
+                let _ = win.set_title(&win_title);
+                let _ = win.show();
+                let _ = win.set_focus();
+                return Ok(());
+            }
+            tauri::WebviewWindowBuilder::new(&app_main, "lumo_stream_single", tauri::WebviewUrl::External(parsed_url))
+                .title(&win_title)
+                .inner_size(1280.0, 740.0)
+                .min_inner_size(760.0, 480.0)
+                .center()
+                .resizable(true)
+                .additional_browser_args("--autoplay-policy=no-user-gesture-required")
+                .build()
+                .map(|_| ())
+                .map_err(|e| format!("{} | janela simples: {}", multi_err, e))
+        });
         let _ = tx.send(res);
     })
     .map_err(|e| format!("Falha ao abrir janela do Lumo Video: {}", e))?;
@@ -1502,6 +1522,9 @@ fn toggle_stream_sidebar(window: tauri::WebviewWindow, app: tauri::AppHandle, co
 fn close_lumo_stream_window(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
     ensure_internal_window(&window)?;
     if let Some(win) = app.get_window("lumo_stream") {
+        let _ = win.close();
+    }
+    if let Some(win) = app.get_webview_window("lumo_stream_single") {
         let _ = win.close();
     }
     Ok(())
