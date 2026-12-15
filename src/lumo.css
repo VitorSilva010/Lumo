@@ -9760,3 +9760,6 @@ input, select, textarea { max-width: 100%; }
 
 /* Dança em ritmo calmo */
 #lumo-pill.dancing { animation: lumoDance 1.6s ease-in-out infinite !important; }
+
+/* Brilho do mouse sem lag */
+.hub-tile::before, .hero-bento::before, .mini-media-strip::before, .card::before, .motd-card::before, .news-card::before { transition: opacity .18s ease !important; will-change: opacity; }
