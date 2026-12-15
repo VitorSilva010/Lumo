@@ -22,7 +22,7 @@
     // Só origens legítimas do Lumo (site no GitHub Pages ou app Tauri):
     // o payload inclui o código OAuth repassado do callback, então nunca
     // vai com targetOrigin '*'. Origem que não bate simplesmente não recebe.
-    const LUMO_ORIGINS = ['https://vitorsilva010.github.io', 'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost'];
+    const LUMO_ORIGINS = ['https://vitorsilva010.github.io', 'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost', 'https://localhost', 'http://localhost'];
     function post(payload) {
       for (const origin of LUMO_ORIGINS) {
         try { window.parent.postMessage(payload, origin); } catch (_) {}

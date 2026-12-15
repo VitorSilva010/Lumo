@@ -818,7 +818,7 @@ function addTask(e) {
   const input = document.getElementById('new-task-input'), val = input.value.trim(); if (!val) return;
   tasks.push({ text: val, done: false }); input.value = ''; playChirp(520, 680, 0.12); renderTasks();
 }
-function toggleTask(idx) { tasks[idx].done = !tasks[idx].done; if (tasks[idx].done) { playChirp(620, 880, 0.16); hopPill(); if (!tasks[idx].rewarded) { tasks[idx].rewarded = true; if (window.LumoPoints?.earnTask) window.LumoPoints.earnTask(); else window.LumoPoints?.earn(5, 'tarefa concluída'); } } renderTasks(); }
+function toggleTask(idx) { tasks[idx].done = !tasks[idx].done; if (tasks[idx].done) { playChirp(620, 880, 0.16); hopPill(); if (!tasks[idx].rewarded) { const granted = window.LumoPoints?.earnTask ? window.LumoPoints.earnTask() : (window.LumoPoints?.earn(5, 'tarefa concluída'), true); if (granted !== false) tasks[idx].rewarded = true; } } renderTasks(); }
 function deleteTask(idx) { tasks.splice(idx, 1); renderTasks(); }
 
 // Pomodoro, Lembrete, Café, Respiração e Soneca
@@ -1444,7 +1444,7 @@ window.addEventListener('keydown', e => {
 });
 // Backup leva só preferências/dados do usuário: nunca credenciais nem plano/licença
 // (plano vem da conta/licença; importar backup de outra pessoa não pode conceder Pro).
-const BACKUP_SKIP_KEY = /token|auth|key|secret|password|session|cookie|credential/i;
+const BACKUP_SKIP_KEY = /token|auth|secret|password|session|cookie|credential|license|(^|_)key(_|$)/i;
 const BACKUP_SKIP_EXACT = new Set(['lumo_pro', 'lumo_is_pro', 'lumo_plan', 'lumo_license_tier']);
 const isBackupKey = (k) => k.startsWith('lumo') && !BACKUP_SKIP_KEY.test(k) && !BACKUP_SKIP_EXACT.has(k);
 function exportLumoBackup() {

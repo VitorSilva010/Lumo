@@ -18,7 +18,7 @@
 
     // Só origens legítimas do Lumo (site no GitHub Pages ou app Tauri),
     // mesma lista das pontes do Spotify: nunca targetOrigin '*'.
-    const LUMO_ORIGINS = ['https://vitorsilva010.github.io', 'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost'];
+    const LUMO_ORIGINS = ['https://vitorsilva010.github.io', 'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost', 'https://localhost', 'http://localhost'];
     function post(payload) {
       for (const origin of LUMO_ORIGINS) {
         try { window.parent.postMessage(payload, origin); } catch (_) {}

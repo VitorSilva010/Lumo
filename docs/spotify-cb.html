@@ -84,7 +84,7 @@
     let sentOpener = false;
     try {
       if (window.opener && !window.opener.closed) {
-        for (const origin of ['https://vitorsilva010.github.io', 'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost']) {
+        for (const origin of ['https://vitorsilva010.github.io', 'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost', 'https://localhost', 'http://localhost']) {
           window.opener.postMessage(payload, origin);
         }
         sentOpener = true;
