@@ -800,7 +800,7 @@ function addTask(e) {
   const input = document.getElementById('new-task-input'), val = input.value.trim(); if (!val) return;
   tasks.push({ text: val, done: false }); input.value = ''; playChirp(520, 680, 0.12); renderTasks();
 }
-function toggleTask(idx) { tasks[idx].done = !tasks[idx].done; if (tasks[idx].done) { playChirp(620, 880, 0.16); hopPill(); } renderTasks(); }
+function toggleTask(idx) { tasks[idx].done = !tasks[idx].done; if (tasks[idx].done) { playChirp(620, 880, 0.16); hopPill(); window.LumoPoints?.earn(5, 'tarefa concluída'); } renderTasks(); }
 function deleteTask(idx) { tasks.splice(idx, 1); renderTasks(); }
 
 // Pomodoro, Lembrete, Café, Respiração e Soneca

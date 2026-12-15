@@ -111,6 +111,11 @@
       }, 7300);
     }
 
+    if (localStorage.getItem('lumo_voice_tips') === '1') {
+      Promise.resolve(window.LumoVoiceTip?.('music-' + String(media?.key || 'trivia').replace(/[^a-z0-9]+/g, '-').slice(0, 60), text))
+        .then((played) => { if (!played && typeof speakText === 'function') speakText(text); })
+        .catch(() => { if (typeof speakText === 'function') speakText(text); });
+    }
     if (typeof playChirp === 'function') playChirp(580, 880, 0.14);
     if (typeof hopPill === 'function') hopPill();
   }
