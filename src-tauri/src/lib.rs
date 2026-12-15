@@ -298,8 +298,8 @@ fn open_url_os(url: &str) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     use std::process::Command;
 
-    Command::new("rundll32")
-        .args(["url.dll,FileProtocolHandler", url])
+    Command::new("cmd")
+        .args(["/C", "start", "", url])
         .creation_flags(0x08000000)
         .spawn()
         .map_err(|e| e.to_string())?;
@@ -1327,6 +1327,84 @@ fn agent_move_to_trash(window: tauri::WebviewWindow, path: String) -> Result<Str
     }
 }
 
+fn open_lumo_stream_on_main(app: &tauri::AppHandle, parsed_url: tauri::Url, win_title: &str) -> Result<(), String> {
+    // Só reutiliza se janela E as duas webviews filhas existirem de verdade;
+    // janela órfã (add_child falhou numa tentativa anterior) é destruída.
+    if let Some(win) = app.get_window("lumo_stream") {
+        if let (Some(stage), Some(_side)) = (app.get_webview("lv-stage"), app.get_webview("lv-sidebar")) {
+            let _ = win.set_title(win_title);
+            let _ = stage.navigate(parsed_url);
+            if let (Ok(sz), Ok(sc)) = (win.inner_size(), win.scale_factor()) {
+                if sc > 0.0 {
+                    apply_stream_layout(app, sz.width as f64 / sc, sz.height as f64 / sc);
+                }
+            }
+            let _ = win.unminimize();
+            let _ = win.show();
+            let _ = win.set_focus();
+            return Ok(());
+        }
+        let _ = win.close();
+    }
+
+    let init_w = 1280.0_f64;
+    let init_h = 740.0_f64;
+    let is_collapsed = LUMO_STREAM_COLLAPSED.load(std::sync::atomic::Ordering::Relaxed);
+    let side_w = if is_collapsed { 42.0_f64 } else { 340.0_f64 };
+    let stage_w = init_w - side_w;
+
+    let win = tauri::window::WindowBuilder::new(app, "lumo_stream")
+        .title(win_title)
+        .inner_size(init_w, init_h)
+        .min_inner_size(760.0, 480.0)
+        .center()
+        .build()
+        .map_err(|e| format!("Falha ao abrir janela do Lumo Video: {}", e))?;
+
+    let stage_builder = tauri::webview::WebviewBuilder::new(
+        "lv-stage",
+        tauri::WebviewUrl::External(parsed_url),
+    );
+    if let Err(e) = win.add_child(
+        stage_builder,
+        tauri::Position::Logical(tauri::LogicalPosition::new(0.0, 0.0)),
+        tauri::Size::Logical(tauri::LogicalSize::new(stage_w, init_h)),
+    ) {
+        let _ = win.close();
+        return Err(format!("Falha ao montar palco de streaming: {}", e));
+    }
+
+    let side_builder = tauri::webview::WebviewBuilder::new(
+        "lv-sidebar",
+        tauri::WebviewUrl::App(std::path::PathBuf::from("stream-sidebar.html")),
+    );
+    if let Err(e) = win.add_child(
+        side_builder,
+        tauri::Position::Logical(tauri::LogicalPosition::new(stage_w, 0.0)),
+        tauri::Size::Logical(tauri::LogicalSize::new(side_w, init_h)),
+    ) {
+        let _ = win.close();
+        return Err(format!("Falha ao montar barra lateral: {}", e));
+    }
+
+    let app_ev = app.clone();
+    let win_ev = win.clone();
+    win.on_window_event(move |event| {
+        if let tauri::WindowEvent::Resized(size) = event {
+            let scale = win_ev.scale_factor().unwrap_or(1.0);
+            if scale > 0.0 {
+                let tw = (size.width as f64 / scale).max(360.0);
+                let th = (size.height as f64 / scale).max(240.0);
+                apply_stream_layout(&app_ev, tw, th);
+            }
+        }
+    });
+
+    let _ = win.show();
+    let _ = win.set_focus();
+    Ok(())
+}
+
 #[tauri::command]
 async fn open_lumo_stream_window(
     window: tauri::WebviewWindow,
@@ -1351,73 +1429,23 @@ async fn open_lumo_stream_window(
         LUMO_STREAM_COLLAPSED.store(c, std::sync::atomic::Ordering::Relaxed);
     }
 
-    if let Some(win) = app.get_window("lumo_stream") {
-        let _ = win.set_title(&win_title);
-        if let Some(stage) = app.get_webview("lv-stage") {
-            let _ = stage.navigate(parsed_url);
-        }
-        if let (Ok(sz), Ok(sc)) = (win.inner_size(), win.scale_factor()) {
-            if sc > 0.0 {
-                apply_stream_layout(&app, sz.width as f64 / sc, sz.height as f64 / sc);
-            }
-        }
-        let _ = win.unminimize();
-        let _ = win.show();
-        let _ = win.set_focus();
-        return Ok(());
-    }
+    // Criar janela + add_child WebView2 fora da main thread pode travar no
+    // Windows (comando async roda no pool do Tokio): a Promise do frontend
+    // nunca resolvia e o fallback pro navegador nunca era acionado.
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+    let app_main = app.clone();
+    app.run_on_main_thread(move || {
+        let res = open_lumo_stream_on_main(&app_main, parsed_url, &win_title);
+        let _ = tx.send(res);
+    })
+    .map_err(|e| format!("Falha ao abrir janela do Lumo Video: {}", e))?;
 
-    let init_w = 1280.0_f64;
-    let init_h = 740.0_f64;
-    let is_collapsed = LUMO_STREAM_COLLAPSED.load(std::sync::atomic::Ordering::Relaxed);
-    let side_w = if is_collapsed { 42.0_f64 } else { 340.0_f64 };
-    let stage_w = init_w - side_w;
-
-    let win = tauri::window::WindowBuilder::new(&app, "lumo_stream")
-        .title(&win_title)
-        .inner_size(init_w, init_h)
-        .min_inner_size(760.0, 480.0)
-        .center()
-        .build()
-        .map_err(|e| format!("Falha ao abrir janela do Lumo Video: {}", e))?;
-
-    let stage_builder = tauri::webview::WebviewBuilder::new(
-        "lv-stage",
-        tauri::WebviewUrl::External(parsed_url),
-    );
-    win.add_child(
-        stage_builder,
-        tauri::Position::Logical(tauri::LogicalPosition::new(0.0, 0.0)),
-        tauri::Size::Logical(tauri::LogicalSize::new(stage_w, init_h)),
-    )
-    .map_err(|e| format!("Falha ao montar palco de streaming: {}", e))?;
-
-    let side_builder = tauri::webview::WebviewBuilder::new(
-        "lv-sidebar",
-        tauri::WebviewUrl::App(std::path::PathBuf::from("stream-sidebar.html")),
-    );
-    win.add_child(
-        side_builder,
-        tauri::Position::Logical(tauri::LogicalPosition::new(stage_w, 0.0)),
-        tauri::Size::Logical(tauri::LogicalSize::new(side_w, init_h)),
-    )
-    .map_err(|e| format!("Falha ao montar barra lateral: {}", e))?;
-
-    let app_ev = app.clone();
-    let win_ev = win.clone();
-    win.on_window_event(move |event| {
-        if let tauri::WindowEvent::Resized(size) = event {
-            let scale = win_ev.scale_factor().unwrap_or(1.0);
-            if scale > 0.0 {
-                let tw = (size.width as f64 / scale).max(360.0);
-                let th = (size.height as f64 / scale).max(240.0);
-                apply_stream_layout(&app_ev, tw, th);
-            }
-        }
-    });
-
-    let _ = win.set_focus();
-    Ok(())
+    tauri::async_runtime::spawn_blocking(move || {
+        rx.recv()
+            .unwrap_or_else(|_| Err("Falha ao abrir janela do Lumo Video.".to_string()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

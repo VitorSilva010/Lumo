@@ -33,6 +33,7 @@
     window.openLumoStreaming((SEARCH_URLS[serviceId] || s.url) + encodeURIComponent(query), s.name);
   };
 
+  let streamOpenSeq = 0;
   window.openLumoStreaming = async function openLumoStreaming(url, title, forceCollapsed) {
     url = String(url || '').trim();
     if (!/^https:\/\//i.test(url)) return; // streaming só abre https (igual ao nativo); não salva link inválido como último
@@ -44,13 +45,32 @@
       window.open(url, '_blank', 'noopener');
       return;
     }
+    const mySeq = ++streamOpenSeq;
+    let fellBack = false;
+    // Se a janela interna travar (Promise pendurada), o timeout aciona o
+    // fallback; se ela abrir atrasada depois do fallback, fecha pra não duplicar.
+    const internal = invoke('open_lumo_stream_window', { url, title: title || 'Streaming', collapsed })
+      .then(async () => {
+        if (fellBack || mySeq !== streamOpenSeq) {
+          try { await invoke('close_lumo_stream_window'); } catch (_) {}
+          return;
+        }
+        if (typeof hopPill === 'function') hopPill();
+        if (typeof say === 'function') say(`Abrindo ${title || 'Lumo Video'} com DRM!`, 2400, true);
+      });
     try {
-      await invoke('open_lumo_stream_window', { url, title: title || 'Streaming', collapsed });
-      if (typeof hopPill === 'function') hopPill();
-      if (typeof say === 'function') say(`Abrindo ${title || 'Lumo Video'} com DRM!`, 2400, true);
+      await Promise.race([
+        internal,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))
+      ]);
     } catch (err) {
+      if (mySeq !== streamOpenSeq) return;
+      fellBack = true;
       try { await invoke('open_external_url', { url }); if (typeof say === 'function') say(`Abrindo ${title || 'streaming'} no navegador.`, 3000, true); }
-      catch (_) { if (typeof say === 'function') say('Erro ao abrir Lumo Video: ' + err, 4200, true); }
+      catch (_) {
+        const win = window.open(url, '_blank', 'noopener');
+        if (!win && typeof say === 'function') say('Erro ao abrir Lumo Video: ' + err, 4200, true);
+      }
     }
   };
 
