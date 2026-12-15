@@ -595,7 +595,7 @@
     const cnt = document.getElementById('wp-peer-count');
     const list = peers.length ? peers : [{ uid: myUid, name: myName, color: myColor, mic_on: micEnabled ? 1 : 0, sharing: sharingScreen ? 1 : 0 }];
     cnt.textContent = String(list.length);
-    row.innerHTML = list.map((p) => {
+    const peersHtml = list.map((p) => {
       const isMe = p.uid === myUid;
       const st = peerConns.get(p.uid);
       const speaking = isMe ? localSpeaking : Boolean(st?.speaking);
@@ -611,16 +611,22 @@
         </div>
       `;
     }).join('');
+    if (row._lumoHtml === peersHtml) return;
+    row._lumoHtml = peersHtml;
+    row.innerHTML = peersHtml;
   }
 
   function renderChat() {
     const feed = document.getElementById('wp-chat-feed');
+    if (!feed) return;
     const nearBottom = (feed.scrollHeight - feed.scrollTop - feed.clientHeight) < 80;
+    const prevScrollTop = feed.scrollTop;
     if (!chatMsgs.length) {
-      feed.innerHTML = '<div class="wp-sys-msg">Chat da sala pronto! Mande um oi ou uma figurinha de pipoca.</div>';
+      const emptyHtml = '<div class="wp-sys-msg">Chat da sala pronto! Mande um oi ou uma figurinha de pipoca.</div>';
+      if (feed._lumoHtml !== emptyHtml) { feed._lumoHtml = emptyHtml; feed.innerHTML = emptyHtml; }
       return;
     }
-    feed.innerHTML = chatMsgs.filter((m) => m.kind !== 'queue').map((m) => {
+    const chatHtml = chatMsgs.filter((m) => m.kind !== 'queue').map((m) => {
       if (m.kind === 'system') return `<div class="wp-sys-msg">${esc(m.body)}</div>`;
       const isMe = m.sender_uid === myUid;
       const bodyStr = String(m.body || '');
@@ -645,7 +651,13 @@
         </div>
       `;
     }).join('');
-    if (nearBottom) feed.scrollTop = feed.scrollHeight;
+    if (feed._lumoHtml === chatHtml) return;
+    const focusables = feed.querySelectorAll('button, a, input, textarea, [tabindex]');
+    const focusIdx = Array.prototype.indexOf.call(focusables, document.activeElement);
+    feed._lumoHtml = chatHtml;
+    feed.innerHTML = chatHtml;
+    feed.scrollTop = nearBottom ? feed.scrollHeight : prevScrollTop;
+    if (focusIdx >= 0) feed.querySelectorAll('button, a, input, textarea, [tabindex]')[focusIdx]?.focus();
   }
 
   // === LOOP DE SINCRONIZAÇÃO (/party/sync) ===

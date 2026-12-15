@@ -8,33 +8,38 @@
   const IC = {
     mascot:  S('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.4 1.8 3.5 1.8 3.5-1.8 3.5-1.8"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/>'),
     capsule: S('<rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="9" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.5" fill="currentColor" stroke="none"/>'),
+    points:  S('<circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/>'),
     ui:      S('<circle cx="13.5" cy="6.5" r=".8" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".8" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".8" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".8" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/>')
   };
 
   let activeTab = 'mascot';
 
   viewApp.innerHTML = `
-    <div class="v37-subtabs cols-3" id="v38-app-tabs" style="grid-template-columns:repeat(3,1fr);">
+    <div class="v37-subtabs cols-4" id="v38-app-tabs" style="grid-template-columns:repeat(4,1fr);">
       <button type="button" class="v37-subtab active" data-atab="mascot">${IC.mascot}<span>Mascote</span></button>
       <button type="button" class="v37-subtab" data-atab="capsule">${IC.capsule}<span>Cápsula</span></button>
       <button type="button" class="v37-subtab" data-atab="ui">${IC.ui}<span>Interface</span></button>
+      <button type="button" class="v37-subtab" data-atab="points">${IC.points}<span>Pontos</span></button>
     </div>
     <div class="v38-pane" id="v38-pane-mascot"></div>
     <div class="v38-pane v37-hidden" id="v38-pane-capsule"></div>
-    <div class="v38-pane v37-hidden" id="v38-pane-ui"></div>`;
+    <div class="v38-pane v37-hidden" id="v38-pane-ui"></div>
+    <div class="v38-pane v37-hidden" id="v38-pane-points"></div>`;
 
   const paneMascot  = document.getElementById('v38-pane-mascot');
   const paneCapsule = document.getElementById('v38-pane-capsule');
   const paneUi      = document.getElementById('v38-pane-ui');
+  const panePoints  = document.getElementById('v38-pane-points');
 
   function setAppTab(tab) {
-    activeTab = tab === 'capsule' || tab === 'ui' ? tab : 'mascot';
+    activeTab = ['capsule', 'ui', 'points'].includes(tab) ? tab : 'mascot';
     document.querySelectorAll('#v38-app-tabs [data-atab]').forEach((b) => {
       b.classList.toggle('active', b.dataset.atab === activeTab);
     });
     paneMascot.classList.toggle('v37-hidden', activeTab !== 'mascot');
     paneCapsule.classList.toggle('v37-hidden', activeTab !== 'capsule');
     paneUi.classList.toggle('v37-hidden', activeTab !== 'ui');
+    panePoints.classList.toggle('v37-hidden', activeTab !== 'points');
   }
 
   document.getElementById('v38-app-tabs').addEventListener('click', (e) => {
@@ -122,6 +127,10 @@
         paneUi.appendChild(card);
       }
     }
+
+    // Pontos: aba própria
+    const pointsBox = document.getElementById('lumo-points-box');
+    if (pointsBox && pointsBox.parentNode !== panePoints) panePoints.appendChild(pointsBox);
 
     // 6. Garante atalho limpo no rodapé de Configurações para abrir Aparência
     if (!document.getElementById('v38-goto-look')) {

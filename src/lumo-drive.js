@@ -6,7 +6,7 @@
   let files = [];
 
   function mount() {
-    const view = document.getElementById('view-midia');
+    const view = document.getElementById('lm-music-pane') || document.getElementById('view-midia');
     if (!view || document.getElementById('lumo-drive-card')) return;
     const card = document.createElement('div');
     card.className = 'card';

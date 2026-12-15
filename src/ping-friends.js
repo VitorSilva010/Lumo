@@ -371,7 +371,11 @@
       const initial = (f.display_name || '?').trim().charAt(0).toUpperCase();
       const confirming = confirmRemoveUid === f.uid;
 
-      pane.innerHTML = `
+      const prevDmInp = document.getElementById('pf-dm-input');
+      const prevDmDraft = (prevDmInp && prevDmInp.dataset.room === f.room_code)
+        ? { value: prevDmInp.value, focused: document.activeElement === prevDmInp, start: prevDmInp.selectionStart, end: prevDmInp.selectionEnd }
+        : null;
+      const dmHtml = `
         <div class="pf-dm-shell" data-chat-theme="${esc(getChatTheme(f.room_code))}" style="--friend-col:${/^#[0-9a-fA-F]{6}$/.test(f.color || '') ? f.color : '#4ade80'};">
           <div class="pf-dm-head">
             <div class="pf-dm-head-left">
@@ -423,10 +427,22 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
               </button>
             </div>
-            <textarea id="pf-dm-input" rows="1" placeholder="Mensagem para ${esc(f.display_name)}..." maxlength="400"></textarea>
+            <textarea id="pf-dm-input" data-room="${esc(f.room_code)}" rows="1" placeholder="Mensagem para ${esc(f.display_name)}..." maxlength="400"></textarea>
             <button type="submit" class="pf-send-btn" title="Enviar (Enter)">${IC.send}</button>
           </form>
         </div>`;
+
+      if (pane._lumoHtml === dmHtml && document.getElementById('pf-dm-feed')) {
+        renderDmFeed(true);
+        syncReplyBar();
+        return;
+      }
+      pane._lumoHtml = dmHtml;
+      pane.innerHTML = dmHtml;
+      if (prevDmDraft?.value) {
+        const inp = document.getElementById('pf-dm-input');
+        if (inp) inp.value = prevDmDraft.value;
+      }
 
       const feed = document.getElementById('pf-dm-feed');
       if (feed) {
@@ -437,7 +453,17 @@
       }
       renderDmFeed(true);
       syncReplyBar();
-      setTimeout(() => document.getElementById('pf-dm-input')?.focus(), 40);
+      // Só rouba o foco ao abrir a conversa ou se já estava digitando nela.
+      if (!prevDmDraft || prevDmDraft.focused) {
+        setTimeout(() => {
+          const inp = document.getElementById('pf-dm-input');
+          if (!inp) return;
+          inp.focus();
+          if (prevDmDraft && prevDmDraft.start != null) {
+            try { inp.setSelectionRange(prevDmDraft.start, prevDmDraft.end); } catch (_) {}
+          }
+        }, 40);
+      }
       return;
     }
 
@@ -489,7 +515,13 @@
           Nenhum amigo adicionado ainda.<br>Copie sua <strong>Lumo Tag</strong> acima ou cole a Tag de um amigo para conversar em tempo real!
         </div>`;
 
-    pane.innerHTML = `
+    const prevAddInp = document.getElementById('pf-add-input');
+    const prevAdd = prevAddInp
+      ? { value: prevAddInp.value, focused: document.activeElement === prevAddInp, start: prevAddInp.selectionStart, end: prevAddInp.selectionEnd }
+      : null;
+    const prevPaneScroll = pane.scrollTop;
+    const prevListScroll = pane.querySelector('.pf-list')?.scrollTop || 0;
+    const paneHtml = `
       <div class="pf-tag-card">
         <div style="min-width:0;">
           <div class="pf-tag-label">Sua Lumo Tag</div>
@@ -512,15 +544,35 @@
         ${reqHtml}
         ${friendsHtml}
       </div>`;
+    if (pane._lumoHtml === paneHtml) return;
+    pane._lumoHtml = paneHtml;
+    pane.innerHTML = paneHtml;
+    pane.scrollTop = prevPaneScroll;
+    const newList = pane.querySelector('.pf-list');
+    if (newList) newList.scrollTop = prevListScroll;
+    if (prevAdd?.value) {
+      const inp = document.getElementById('pf-add-input');
+      if (inp) {
+        inp.value = prevAdd.value;
+        if (prevAdd.focused) {
+          inp.focus();
+          if (prevAdd.start != null) { try { inp.setSelectionRange(prevAdd.start, prevAdd.end); } catch (_) {} }
+        }
+      }
+    } else if (prevAdd?.focused) {
+      document.getElementById('pf-add-input')?.focus();
+    }
   }
 
   function renderDmFeed(forceBottom = false) {
     const feed = document.getElementById('pf-dm-feed');
     if (!feed) return;
     const wasNearBottom = forceBottom || (feed.scrollHeight - feed.scrollTop - feed.clientHeight < 90);
+    const prevScrollTop = feed.scrollTop;
 
     if (!dmMsgs.length) {
-      feed.innerHTML = '<div style="font-size:11px; color:var(--muted); text-align:center; padding:26px 10px; line-height:1.45;">Nenhuma mensagem ainda.<br>Mande um oi ou um cutucão acima!</div>';
+      const emptyHtml = '<div style="font-size:11px; color:var(--muted); text-align:center; padding:26px 10px; line-height:1.45;">Nenhuma mensagem ainda.<br>Mande um oi ou um cutucão acima!</div>';
+      if (feed._lumoHtml !== emptyHtml) { feed._lumoHtml = emptyHtml; feed.innerHTML = emptyHtml; }
       return;
     }
 
@@ -592,7 +644,20 @@
       </div>`);
     }
 
-    feed.innerHTML = html.join('');
+    const feedHtml = html.join('');
+    if (feed._lumoHtml === feedHtml) {
+      newlyArrivedIds.clear();
+      if (forceBottom) {
+        feed.scrollTop = feed.scrollHeight;
+        document.getElementById('pf-jump-bottom')?.classList.remove('show');
+      }
+      return;
+    }
+    const focusables = feed.querySelectorAll('button, a, input, textarea, [tabindex]');
+    const focusIdx = Array.prototype.indexOf.call(focusables, document.activeElement);
+    feed._lumoHtml = feedHtml;
+    feed.innerHTML = feedHtml;
+    if (focusIdx >= 0) feed.querySelectorAll('button, a, input, textarea, [tabindex]')[focusIdx]?.focus();
     feed.querySelectorAll('[data-jam-join]').forEach((b) => b.addEventListener('click', () => window.LumoJam?.joinFromInvite(b.dataset.jamRoom, b.dataset.jamHost, b.dataset.jamName)));
     feed.querySelectorAll('[data-reply]').forEach((b) => b.addEventListener('click', () => LumoFriends.startReply(b.dataset.replyName, b.dataset.replyBody)));
     newlyArrivedIds.clear();
@@ -601,6 +666,7 @@
       feed.scrollTop = feed.scrollHeight;
       document.getElementById('pf-jump-bottom')?.classList.remove('show');
     } else {
+      feed.scrollTop = prevScrollTop;
       document.getElementById('pf-jump-bottom')?.classList.add('show');
     }
   }

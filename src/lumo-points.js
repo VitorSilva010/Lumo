@@ -57,7 +57,7 @@
   }
 
   function mount() {
-    const host = document.getElementById('view-aparencia') || document.getElementById('autohide-toggle')?.closest('.card');
+    const host = document.getElementById('v38-pane-points') || document.getElementById('view-aparencia') || document.getElementById('autohide-toggle')?.closest('.card');
     if (!host || document.getElementById('lumo-points-box')) return;
     const box = document.createElement('div');
     box.id = 'lumo-points-box';

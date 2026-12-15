@@ -1245,7 +1245,7 @@ function saveQuickNotes(val) {
   notesSyncTimer = setTimeout(() => { lastRemoteNotesTs = Date.now(); pushPcSync({ notes: val }); }, 1200);
 }
 function renderClipboard() {
-  const list = document.getElementById('clipboard-list'); list.innerHTML = '';
+  const list = document.getElementById('clipboard-list'); if (!list) return; list.innerHTML = '';
   if (!isPro) { list.innerHTML = '<div style="font-size:11px; color:var(--muted);">Recurso exclusivo Lumo Pro.</div>'; return; }
   if (!clipHistory.length) { list.innerHTML = '<div style="font-size:11px; color:var(--muted);">Copie algo no PC para aparecer aqui.</div>'; return; }
   clipHistory.forEach((txt, idx) => {
@@ -1481,7 +1481,7 @@ setInterval(async () => {
     if (text && text !== lastClipSeen) {
       const first = lastClipSeen === ''; lastClipSeen = text;
       if (!first) analyzeClipHelp(text);
-      if (isPro && clipHistory[0] !== text) { clipHistory = [text, ...clipHistory.filter(c => c !== text)].slice(0, 10); localStorage.setItem('lumo_clips', JSON.stringify(clipHistory)); renderClipboard(); }
+      // histórico único: lumo-alive-pro (Kit Rápido)
     }
   } catch (_) {}
 }, 3500);

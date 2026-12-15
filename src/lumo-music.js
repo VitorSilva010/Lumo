@@ -80,6 +80,9 @@
   let curTime = 0;
   let duration = 0;
   let seeking = false;
+  // Soltar o mouse/dedo fora do slider também encerra o arraste (senão renderHero trava).
+  window.addEventListener('mouseup', () => { seeking = false; });
+  window.addEventListener('touchend', () => { seeking = false; }, { passive: true });
   let playReqSeq = 0;
 
   let likes = [];
@@ -1381,7 +1384,7 @@
 
   function renderHero() {
     const hero = document.getElementById('lm-hero');
-    if (!hero) return;
+    if (!hero || seeking) return;
     const liked = currentTrack ? isLiked(currentTrack.id) : false;
     let srcLabel = 'Spotify · YouTube · Audius';
     let isAdFree = true;
@@ -1395,7 +1398,7 @@
     const pct = Math.round((curVal / maxVal) * 100);
 
     hero.classList.toggle('has-art', Boolean(currentTrack?.artwork));
-    hero.innerHTML = `
+    const heroHtml = `
       <div class="lm-hero-glow" style="${currentTrack?.artwork ? `background-image:url('${esc(currentTrack.artwork)}')` : ''}"></div>
       <div class="lm-hero-inner">
         <div class="lm-top-row">
@@ -1442,6 +1445,14 @@
         </div>
       </div>`;
 
+    if (hero._lumoHtml === heroHtml) return;
+    const heroFocusId = hero.contains(document.activeElement) ? document.activeElement.id : '';
+    const heroFocusAct = hero.contains(document.activeElement) ? document.activeElement.dataset?.hact : '';
+    hero._lumoHtml = heroHtml;
+    hero.innerHTML = heroHtml;
+    if (heroFocusId) document.getElementById(heroFocusId)?.focus();
+    else if (heroFocusAct) hero.querySelector(`[data-hact="${heroFocusAct}"]`)?.focus();
+
     const seek = document.getElementById('lm-seek');
     if (seek) {
       seek.addEventListener('mousedown', () => { seeking = true; });
@@ -1456,7 +1467,12 @@
       seek.addEventListener('change', () => { seeking = false; seekTo(parseFloat(seek.value)); });
     }
     const volInp = document.getElementById('lm-vol');
-    if (volInp) volInp.addEventListener('input', () => setVol(volInp.value));
+    if (volInp) {
+      volInp.addEventListener('mousedown', () => { seeking = true; });
+      volInp.addEventListener('touchstart', () => { seeking = true; }, { passive: true });
+      volInp.addEventListener('input', () => setVol(volInp.value));
+      volInp.addEventListener('change', () => { seeking = false; });
+    }
   }
 
   document.getElementById('lm-hero').addEventListener('click', (e) => {
@@ -1650,7 +1666,42 @@
           </div>`;
       }
     }
-    lib.innerHTML = tabsHtml + body;
+    const libHtml = tabsHtml + body;
+    if (lib._lumoHtml === libHtml) return;
+
+    // Guarda o que foi digitado e ainda não enviado, foco/cursor e rolagem,
+    // pra sync da Jam/polling não apagar a busca no meio da digitação.
+    const draftIds = ['lm-search-inp', 'lm-newpl-inp', 'lm-spcfg-inp', 'lm-spcode-inp'];
+    const drafts = {};
+    for (const id of draftIds) {
+      const el = document.getElementById(id);
+      if (el) drafts[id] = {
+        value: el.value,
+        focused: document.activeElement === el,
+        start: el.selectionStart,
+        end: el.selectionEnd
+      };
+    }
+    const prevLibScroll = lib.scrollTop;
+    const prevListScroll = lib.querySelector('.lm-list')?.scrollTop || 0;
+
+    lib._lumoHtml = libHtml;
+    lib.innerHTML = libHtml;
+    lib.scrollTop = prevLibScroll;
+    const newList = lib.querySelector('.lm-list');
+    if (newList) newList.scrollTop = prevListScroll;
+    for (const id of draftIds) {
+      const draft = drafts[id];
+      const el = document.getElementById(id);
+      if (!draft || !el) continue;
+      // Busca: só restaura rascunho divergente se estava digitando nela
+      // (clique em chip/aba limpa a busca de propósito).
+      if (id !== 'lm-search-inp' || draft.focused) el.value = draft.value;
+      if (draft.focused) {
+        el.focus();
+        if (draft.start != null) { try { el.setSelectionRange(draft.start, draft.end); } catch (_) {} }
+      }
+    }
   }
 
   const libEl = document.getElementById('lm-library');
@@ -1671,6 +1722,8 @@
       const cid = (document.getElementById('lm-spcfg-inp')?.value || '').trim();
       if (cid) {
         spClientId = cid;
+        const cfgInp = document.getElementById('lm-spcfg-inp');
+        if (cfgInp) cfgInp.value = cid;
         localStorage.setItem('lumo_sp_client_id', cid);
         showSpSettings = false;
         renderLibrary();
@@ -1681,6 +1734,7 @@
       const inp = document.getElementById('lm-newpl-inp');
       const name = (inp?.value || '').trim();
       if (!name) return;
+      if (inp) inp.value = '';
       playlists.unshift({ id: 'pl_' + Date.now().toString(36), name, tracks: [] });
       savePlaylists(); renderLibrary();
     }

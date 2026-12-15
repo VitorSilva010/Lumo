@@ -388,19 +388,7 @@
             <span id="pvol-val" style="min-width:30px; text-align:right; font-weight:600; color:var(--accent);">65%</span>
           </div>
         </div>
-        <div class="card">
-          <div class="label-xs"><span>Som Ambiente Offline</span><span class="pro-badge" id="ambient-pro-badge">PRO</span></div>
-          <p style="font-size:11px; color:var(--muted);">Áudio sintetizado em 0 MB extras — ativa fones animados.</p>
-          <div class="ambient-grid">
-            <button class="ambient-btn" id="amb-lofi" onclick="toggleAmbient('lofi')"><span>♪</span><span>Lo-fi Zen</span></button>
-            <button class="ambient-btn" id="amb-rain" onclick="toggleAmbient('rain')"><span>🌧</span><span>Chuva</span></button>
-            <button class="ambient-btn" id="amb-brown" onclick="toggleAmbient('brown')"><span>〰</span><span>Foco</span></button>
-          </div>
-          <div style="margin-top:12px; display:flex; align-items:center; gap:8px;">
-            <span style="font-size:11px; color:var(--muted);">Volume</span>
-            <input type="range" id="ambient-vol" min="0" max="100" value="35" oninput="updateAmbientVol(this.value)" style="flex:1; accent-color:var(--accent);" />
-          </div>
-        </div>
+        <!-- Som Ambiente: único, aba Ambiente do Lumo Music (lumo-ambient) -->
       </div>
 
       <!-- VIEW 4: BOLSO -->
@@ -522,10 +510,7 @@
           <div class="label-xs"><span>Bloco de Notas Rápido</span><span class="pro-badge" id="notes-pro-badge">PRO</span></div>
           <textarea id="quick-notes" placeholder="Anote ideias ou rascunhos..." oninput="saveQuickNotes(this.value)"></textarea>
         </div>
-        <div class="card">
-          <div class="label-xs"><span>Histórico de Ctrl+C</span><span class="pro-badge" id="clip-pro-badge">PRO</span></div>
-          <div class="task-list" id="clipboard-list"></div>
-        </div>
+        <!-- Histórico de Ctrl+C: único, no Kit Rápido (lumo-alive-pro) -->
       </div>
 
       <!-- VIEW 7: CELULAR (PWA) -->

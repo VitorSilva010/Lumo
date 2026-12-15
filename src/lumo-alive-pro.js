@@ -367,6 +367,19 @@
   let clipSearch = '';
   try { clipHistory = JSON.parse(localStorage.getItem('lumo_pro_clip_hist') || '[]'); } catch (_) {}
   if (!Array.isArray(clipHistory)) clipHistory = [];
+  // Migra o histórico antigo (lumo_clips, tela Foco & PC) para este, o único
+  try {
+    const legacy = JSON.parse(localStorage.getItem('lumo_clips') || '[]');
+    if (Array.isArray(legacy)) {
+      legacy.slice().reverse().forEach((t) => {
+        const text = String(t || '').trim();
+        if (text && !clipHistory.some((x) => x.text === text)) {
+          clipHistory.unshift({ id: 'c_leg_' + Math.random().toString(36).slice(2, 7), text, pinned: false, ts: Date.now() });
+        }
+      });
+      localStorage.removeItem('lumo_clips');
+    }
+  } catch (_) {}
 
   function saveClipHistory() {
     const pinned = clipHistory.filter((x) => x.pinned);

@@ -195,38 +195,50 @@
     }
   }
 
-  function renderFeed() {
+  function renderFeed(forceBottom = false) {
     const feed = document.getElementById('ping-feed');
     if (!feed) return;
 
+    let html;
     if (!currentRoom) {
-      feed.innerHTML = `<div class="ping-empty">Nenhuma sala conectada.<br>Crie um código acima ou cole o código de um amigo para começar.</div>`;
-      return;
+      html = `<div class="ping-empty">Nenhuma sala conectada.<br>Crie um código acima ou cole o código de um amigo para começar.</div>`;
+    } else if (!messages.length) {
+      html = `<div class="ping-empty">Sala <strong>${esc(currentRoom)}</strong> pronta!<br>Clique em <strong>Copiar</strong> e mande o código pro seu amigo.</div>`;
+    } else {
+      html = messages
+        .map((m) => {
+          const isMe = m.sender_id === myId;
+          if (m.kind === 'nudge') {
+            return `<div class="ping-msg nudge"><span style="color:${/^#[0-9a-fA-F]{6}$/.test(m.sender_color||'') ? m.sender_color : 'var(--accent)'}">${esc(m.sender_name)}</span> ${esc(m.body)} <span class="ping-time">${fmtTime(m.created_at)}</span></div>`;
+          }
+          return `
+            <div class="ping-msg ${isMe ? 'me' : ''}">
+              <div class="ping-msg-head">
+                <span class="ping-sender" style="color:${isMe || !/^#[0-9a-fA-F]{6}$/.test(m.sender_color||'') ? 'var(--accent)' : m.sender_color}">${isMe ? 'Você' : esc(m.sender_name)}</span>
+                <span class="ping-time">${fmtTime(m.created_at)}</span>
+              </div>
+              <div>${esc(m.body)}</div>
+            </div>`;
+        })
+        .join('');
     }
 
-    if (!messages.length) {
-      feed.innerHTML = `<div class="ping-empty">Sala <strong>${esc(currentRoom)}</strong> pronta!<br>Clique em <strong>Copiar</strong> e mande o código pro seu amigo.</div>`;
+    // Polling sem novidade não recria o feed (preserva rolagem/foco/seleção).
+    if (feed._lumoHtml === html) {
+      if (forceBottom) feed.scrollTop = feed.scrollHeight;
       return;
     }
+    const nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 90;
+    const prevScrollTop = feed.scrollTop;
+    const focusables = feed.querySelectorAll('button, a, input, textarea, [tabindex]');
+    const focusIdx = Array.prototype.indexOf.call(focusables, document.activeElement);
 
-    feed.innerHTML = messages
-      .map((m) => {
-        const isMe = m.sender_id === myId;
-        if (m.kind === 'nudge') {
-          return `<div class="ping-msg nudge"><span style="color:${/^#[0-9a-fA-F]{6}$/.test(m.sender_color||'') ? m.sender_color : 'var(--accent)'}">${esc(m.sender_name)}</span> ${esc(m.body)} <span class="ping-time">${fmtTime(m.created_at)}</span></div>`;
-        }
-        return `
-          <div class="ping-msg ${isMe ? 'me' : ''}">
-            <div class="ping-msg-head">
-              <span class="ping-sender" style="color:${isMe || !/^#[0-9a-fA-F]{6}$/.test(m.sender_color||'') ? 'var(--accent)' : m.sender_color}">${isMe ? 'Você' : esc(m.sender_name)}</span>
-              <span class="ping-time">${fmtTime(m.created_at)}</span>
-            </div>
-            <div>${esc(m.body)}</div>
-          </div>`;
-      })
-      .join('');
+    feed._lumoHtml = html;
+    feed.innerHTML = html;
 
-    feed.scrollTop = feed.scrollHeight;
+    // Só desce sozinho se já estava no fim (ou envio/abertura); senão mantém onde estava lendo.
+    feed.scrollTop = (forceBottom || nearBottom) ? feed.scrollHeight : prevScrollTop;
+    if (focusIdx >= 0) feed.querySelectorAll('button, a, input, textarea, [tabindex]')[focusIdx]?.focus();
   }
 
   function triggerIncomingReaction(m) {
@@ -333,7 +345,7 @@
           seenIds.add(msgObj.id);
           messages.push(msgObj);
           if (msgObj.id > lastId) lastId = msgObj.id;
-          renderFeed();
+          renderFeed(true);
           updateSummaryStrip();
         }
       }
@@ -435,7 +447,7 @@
         if (lbl) lbl.textContent = 'Lumo Ping';
         unread = 0;
         renderTopCard();
-        renderFeed();
+        renderFeed(true);
         updateSummaryStrip();
         pollPing();
         setTimeout(() => document.getElementById('ping-input')?.focus(), 120);

@@ -106,26 +106,24 @@
     }
     if (!list) return;
 
+    let listHtml;
     if (!online) {
-      list.innerHTML = `<div class="bolso-empty">
+      listHtml = `<div class="bolso-empty">
         <div class="bolso-empty-title">Conecte seu celular</div>
         <div class="bolso-empty-sub">Abra o ícone de <strong>Celular</strong> no topo para parear o Lumo Mobile e trocar arquivos ou Ctrl+C em segundos.</div>
       </div>`;
-      return;
-    }
-    if (!items.length) {
-      list.innerHTML = `<div class="bolso-empty">
+    } else if (!items.length) {
+      listHtml = `<div class="bolso-empty">
         <div class="bolso-empty-title">Bolso Nuvem vazio</div>
         <div class="bolso-empty-sub">Envie um Ctrl+C ou arquivo acima, ou compartilhe direto pelo Lumo Mobile.</div>
       </div>`;
-      return;
-    }
+    } else {
 
     const icPhone = '<svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>';
     const icPc = '<svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
     const icClose = '<svg class="ic ic-xs" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 
-    list.innerHTML = items.map((it, idx) => {
+    listHtml = items.map((it, idx) => {
       const isMob = it.source === 'mobile';
       const srcTag = isMob ? 'Celular' : 'PC';
       const safeId = Number(it.id) || 0;
@@ -146,6 +144,17 @@
         </div>
       </div>`;
     }).join('');
+    }
+
+    // Polling de 9s sem mudança não recria a lista (preserva rolagem e foco nos botões).
+    if (list._lumoHtml === listHtml) return;
+    const prevScrollTop = list.scrollTop;
+    const focusables = list.querySelectorAll('button, a, input, [tabindex]');
+    const focusIdx = Array.prototype.indexOf.call(focusables, document.activeElement);
+    list._lumoHtml = listHtml;
+    list.innerHTML = listHtml;
+    list.scrollTop = prevScrollTop;
+    if (focusIdx >= 0) list.querySelectorAll('button, a, input, [tabindex]')[focusIdx]?.focus();
   }
 
     async function refreshCloudPocket(manual = false) {
