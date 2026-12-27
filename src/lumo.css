@@ -122,12 +122,16 @@ svg.ic-lg { width: 18px; height: 18px; }
 #lumo-pill:has(.face.music):not(:has(#pill-wave-layer.active))::before,
 #lumo-pill:has(.face.music):not(:has(#pill-wave-layer.active))::after {
   content: ''; position: absolute; left: 6px; right: 6px; height: 10px; pointer-events: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='10'%3E%3Cpath d='M0 5 Q12 0 24 5 T48 5' fill='none' stroke='%23F6B974' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x;
-  background-size: 48px 10px; opacity: .34; animation: lumoWaveFlow 2.6s linear infinite;
+  background-color: var(--accent);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='10'%3E%3Cpath d='M0 5 Q12 0 24 5 T48 5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='10'%3E%3Cpath d='M0 5 Q12 0 24 5 T48 5' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x;
+  -webkit-mask-size: 48px 10px; mask-size: 48px 10px;
+  opacity: .34; animation: lumoWaveFlow 2.6s linear infinite;
 }
 #lumo-pill:has(.face.music):not(:has(#pill-wave-layer.active))::before { top: 5px; }
 #lumo-pill:has(.face.music):not(:has(#pill-wave-layer.active))::after { bottom: 5px; animation-direction: reverse; }
-@keyframes lumoWaveFlow { from { background-position-x: 0; } to { background-position-x: 48px; } }
+@keyframes lumoWaveFlow { from { -webkit-mask-position-x: 0; mask-position-x: 0; } to { -webkit-mask-position-x: 48px; mask-position-x: 48px; } }
 @keyframes eqDance { from { transform: scaleY(0.32); } to { transform: scaleY(1.12); } }
 
 /* === OLHOS, ESTILOS E EXPRESSÕES === */
@@ -488,10 +492,10 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
   100% { opacity: 0; transform: scale(1.9); }
 }
 
-/* Posicionada em top: 16px (pixel exato da pílula real) — toda queda e subida usa GPU translate3d */
+/* Posicionada em top: 22px (pixel exato da pílula real com #app padding-top: 22px) — toda queda e subida usa GPU translate3d */
 #drop-capsule {
   position: absolute;
-  top: 16px;
+  top: 22px;
   left: 50%;
   width: 158px;
   height: 54px;
@@ -504,7 +508,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transform: translate3d(0, 32px, 0) scale(0.38);
+  transform: translate3d(0, 26px, 0) scale(0.38);
   will-change: transform, opacity;
 }
 #drop-capsule.falling {
@@ -512,16 +516,16 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
   animation: capsuleDropGpu 1.05s cubic-bezier(0.42, 0, 0.85, 0.55) forwards;
 }
 @keyframes capsuleDropGpu {
-  0%   { opacity: 1; transform: translate3d(0, 34px, 0) scale(0.42, 0.54); }
-  56%  { opacity: 1; transform: translate3d(0, 170px, 0) scale(0.92, 1.12); }
-  70%  { opacity: 1; transform: translate3d(0, 178px, 0) scale(1.18, 0.80); }
-  83%  { opacity: 1; transform: translate3d(0, 152px, 0) scale(0.96, 1.06); }
-  93%  { opacity: 1; transform: translate3d(0, 172px, 0) scale(1.05, 0.95); }
-  100% { opacity: 1; transform: translate3d(0, 168px, 0) scale(1, 1); }
+  0%   { opacity: 1; transform: translate3d(0, 28px, 0) scale(0.42, 0.54); }
+  56%  { opacity: 1; transform: translate3d(0, 164px, 0) scale(0.92, 1.12); }
+  70%  { opacity: 1; transform: translate3d(0, 172px, 0) scale(1.18, 0.80); }
+  83%  { opacity: 1; transform: translate3d(0, 146px, 0) scale(0.96, 1.06); }
+  93%  { opacity: 1; transform: translate3d(0, 166px, 0) scale(1.05, 0.95); }
+  100% { opacity: 1; transform: translate3d(0, 162px, 0) scale(1, 1); }
 }
 #drop-capsule.landed {
   opacity: 1;
-  transform: translate3d(0, 168px, 0) scale(1);
+  transform: translate3d(0, 162px, 0) scale(1);
 }
 #drop-capsule.docking {
   opacity: 1;
@@ -4025,15 +4029,17 @@ body.reduced-motion .view.active {
 }
 @media (prefers-reduced-motion: reduce) {
   #lumo-pill,
+  #lumo-pill[class],
+  #panel,
+  #panel[class],
   .view.active {
     animation: none !important;
     transition-duration: 0.08s !important;
   }
 }
 
-/* Fluidez: isola layout/paint das views e respeita redução de movimento */
+/* Fluidez: isola layout/style das views sem paint-clipping em popovers dos cards e respeita redução de movimento */
 .view { contain: layout style; }
-.card { content-visibility: auto; contain-intrinsic-size: auto 120px; }
 @media (prefers-reduced-motion: reduce) {
   /* Sem flashing: animação desligada, não acelerada (infinite a 0.01ms pisca). */
   *, *::before, *::after {
@@ -4042,7 +4048,11 @@ body.reduced-motion .view.active {
     scroll-behavior: auto !important;
   }
 }
-body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after {
+body.reduced-motion *,
+body.reduced-motion *::before,
+body.reduced-motion *::after,
+body.reduced-motion #lumo-pill[class],
+body.reduced-motion #panel[class] {
   animation: none !important;
   transition-duration: 0.08s !important;
 }
@@ -4226,8 +4236,8 @@ body.reduced-motion #pill-dl-bar {
   gap: 6px;
 }
 .cs-grid.eyes-grid {
-  grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
 }
 .cs-btn {
   position: relative;
@@ -4511,13 +4521,16 @@ body.reduced-motion.capsule-aurora #lumo-pill {
   transform: translate3d(0, 6px, 0) scale(0.95);
 }
 
-#pill-mini-player.show {
+#pill-mini-player.show,
+#pill-mini-player.show.pos-above {
   opacity: 1;
   pointer-events: auto;
   transform: translate3d(-50%, 0, 0) scale(1);
 }
 #pill-mini-player.show.pos-left,
-#pill-mini-player.show.pos-right {
+#pill-mini-player.show.pos-right,
+#pill-mini-player.show.pos-above.pos-left,
+#pill-mini-player.show.pos-above.pos-right {
   transform: translate3d(0, 0, 0) scale(1);
 }
 
@@ -6295,6 +6308,10 @@ html, body {
 #lumo-pill.expr-dizzy #lumo-face {
   animation: lumoDizzySpin 0.55s ease-in-out infinite !important;
 }
+body.reduced-motion #lumo-pill.expr-dizzy #lumo-face,
+body.lumo-eco #lumo-pill.expr-dizzy #lumo-face {
+  animation: none !important;
+}
 @keyframes lumoDizzySpin {
   0%   { rotate: -10deg; }
   50%  { rotate: 10deg; }
@@ -6362,6 +6379,10 @@ html, body {
   animation: lumoPrismaFlow 7s ease infinite !important;
   border-color: rgba(165, 180, 252, 0.72) !important;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58), 0 0 22px rgba(129, 140, 248, 0.34) !important;
+}
+body.lumo-eco #lumo-pill.skin-prisma,
+body.reduced-motion #lumo-pill.skin-prisma {
+  animation-play-state: paused !important;
 }
 @keyframes lumoPrismaFlow {
   0%   { background-position: 0% 50%; }
@@ -7849,14 +7870,14 @@ body.surface-light .v38-resumo-look {
   transform-origin: center center !important;
   transform: scaleY(0.32);
   transition: transform 0.4s var(--ease-clean), opacity 0.4s var(--ease-clean);
-  animation: none !important;
+  animation: none;
 }
 .hub-tile[data-lm-tile="1"] .lm-tile-waves i:nth-child(1) { height: 6px !important; }
 .hub-tile[data-lm-tile="1"] .lm-tile-waves i:nth-child(2) { height: 13px !important; }
 .hub-tile[data-lm-tile="1"] .lm-tile-waves i:nth-child(3) { height: 8px !important; }
-.hub-tile[data-lm-tile="1"].lm-tile-playing .lm-tile-waves i:nth-child(1) { animation: eqDance 0.65s infinite ease-in-out 0s alternate !important; }
-.hub-tile[data-lm-tile="1"].lm-tile-playing .lm-tile-waves i:nth-child(2) { animation: eqDance 0.65s infinite ease-in-out 0.18s alternate !important; }
-.hub-tile[data-lm-tile="1"].lm-tile-playing .lm-tile-waves i:nth-child(3) { animation: eqDance 0.65s infinite ease-in-out 0.36s alternate !important; }
+.hub-tile[data-lm-tile="1"].lm-tile-playing .lm-tile-waves i:nth-child(1) { animation: eqDance 0.65s infinite ease-in-out 0s alternate; }
+.hub-tile[data-lm-tile="1"].lm-tile-playing .lm-tile-waves i:nth-child(2) { animation: eqDance 0.65s infinite ease-in-out 0.18s alternate; }
+.hub-tile[data-lm-tile="1"].lm-tile-playing .lm-tile-waves i:nth-child(3) { animation: eqDance 0.65s infinite ease-in-out 0.36s alternate; }
 
 /* 3. Equalizador da capa no Now Playing idêntico ao da barra superior */
 .lm-cover .lm-eq-badge {
@@ -7884,14 +7905,14 @@ body.surface-light .v38-resumo-look {
   transform-origin: center center !important;
   transform: scaleY(0.32);
   transition: transform 0.4s var(--ease-clean);
-  animation: none !important;
+  animation: none;
 }
 .lm-cover .lm-eq-badge i:nth-child(1) { height: 6px !important; }
 .lm-cover .lm-eq-badge i:nth-child(2) { height: 12px !important; }
 .lm-cover .lm-eq-badge i:nth-child(3) { height: 8px !important; }
-.lm-hero.is-playing .lm-cover .lm-eq-badge i:nth-child(1) { animation: eqDance 0.65s infinite ease-in-out 0s alternate !important; }
-.lm-hero.is-playing .lm-cover .lm-eq-badge i:nth-child(2) { animation: eqDance 0.65s infinite ease-in-out 0.18s alternate !important; }
-.lm-hero.is-playing .lm-cover .lm-eq-badge i:nth-child(3) { animation: eqDance 0.65s infinite ease-in-out 0.36s alternate !important; }
+.lm-hero.is-playing .lm-cover .lm-eq-badge i:nth-child(1) { animation: eqDance 0.65s infinite ease-in-out 0s alternate; }
+.lm-hero.is-playing .lm-cover .lm-eq-badge i:nth-child(2) { animation: eqDance 0.65s infinite ease-in-out 0.18s alternate; }
+.lm-hero.is-playing .lm-cover .lm-eq-badge i:nth-child(3) { animation: eqDance 0.65s infinite ease-in-out 0.36s alternate; }
 
 /* Onda da base do Now Playing: cascata suave com fade-out gradual ao pausar */
 .lm-hero {
@@ -7912,13 +7933,13 @@ body.surface-light .v38-resumo-look {
   border-radius: 999px 999px 0 0 !important;
   transform: scaleY(0.14);
   transition: transform 0.55s var(--ease-clean);
-  animation: none !important;
+  animation: none;
 }
-.lm-hero.is-playing .lm-hero-waves i:nth-child(5n+1) { animation: lmHeroWaveClean 0.92s ease-in-out 0.00s infinite alternate !important; }
-.lm-hero.is-playing .lm-hero-waves i:nth-child(5n+2) { animation: lmHeroWaveClean 0.76s ease-in-out 0.18s infinite alternate !important; }
-.lm-hero.is-playing .lm-hero-waves i:nth-child(5n+3) { animation: lmHeroWaveClean 1.04s ease-in-out 0.34s infinite alternate !important; }
-.lm-hero.is-playing .lm-hero-waves i:nth-child(5n+4) { animation: lmHeroWaveClean 0.84s ease-in-out 0.52s infinite alternate !important; }
-.lm-hero.is-playing .lm-hero-waves i:nth-child(5n+5) { animation: lmHeroWaveClean 0.70s ease-in-out 0.26s infinite alternate !important; }
+.lm-hero.is-playing .lm-hero-waves i:nth-child(5n+1) { animation: lmHeroWaveClean 0.92s ease-in-out 0.00s infinite alternate; }
+.lm-hero.is-playing .lm-hero-waves i:nth-child(5n+2) { animation: lmHeroWaveClean 0.76s ease-in-out 0.18s infinite alternate; }
+.lm-hero.is-playing .lm-hero-waves i:nth-child(5n+3) { animation: lmHeroWaveClean 1.04s ease-in-out 0.34s infinite alternate; }
+.lm-hero.is-playing .lm-hero-waves i:nth-child(5n+4) { animation: lmHeroWaveClean 0.84s ease-in-out 0.52s infinite alternate; }
+.lm-hero.is-playing .lm-hero-waves i:nth-child(5n+5) { animation: lmHeroWaveClean 0.70s ease-in-out 0.26s infinite alternate; }
 
 @keyframes lmHeroWaveClean {
   0%   { transform: scaleY(0.18); opacity: 0.45; }
@@ -9496,6 +9517,15 @@ body.surface-light #panel select {
 .lv-stream-meta { min-width: 0; }
 .lv-stream-name { font-size: 12px; font-weight: 700; line-height: 1.15; }
 .lv-stream-sub { font-size: 9.8px; color: var(--muted); }
+body.surface-light .lv-shelf-card,
+body.surface-light .lv-stream-btn {
+  background: rgba(15, 23, 42, 0.035);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+body.surface-light .lv-stream-btn:hover {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+}
 
 /* ===== lumo-agent.css ===== */
 /* === LUMO AGENTE v4.2.1 — CARDS REATIVOS, MEMÓRIA PERSISTENTE & BRIEFING === */
@@ -9686,7 +9716,9 @@ body.surface-light #panel select {
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
 }
+.la-btn:active { transform: scale(0.96); }
 .la-btn.primary {
   background: var(--accent);
   color: #0b0c12;
@@ -9710,6 +9742,24 @@ body.surface-light #panel select {
   font-size: 10.5px;
   font-weight: 700;
 }
+body.surface-light .la-pill-btn,
+body.surface-light .la-mem-drawer,
+body.surface-light .la-mem-item,
+body.surface-light .la-metric,
+body.surface-light .la-task-row,
+body.surface-light .la-file-row,
+body.surface-light .la-btn:not(.primary):not(.danger) {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.11);
+}
+body.surface-light .la-mem-form input {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(15, 23, 42, 0.14);
+}
+body.surface-light .la-card.danger .la-card-head,
+body.surface-light .la-btn.danger {
+  color: #b91c1c;
+}
 
 
 /* ===== Bloco final consolidado (substitui remendos anteriores) ===== */
@@ -9718,12 +9768,13 @@ body.surface-light #panel select {
 #lumo-pill.skin-galaxia { background: linear-gradient(135deg, #1e1b4b, #581c87, #0f172a) !important; box-shadow: 0 0 26px rgba(147,51,234,.55) !important; }
 #lumo-pill.skin-ouro { background: linear-gradient(135deg, #451a03, #92400e, #f59e0b) !important; border-color: #fbbf24 !important; }
 #lumo-pill.efeito-brilho { animation: lumoSparkle 2.4s ease-in-out infinite; }
+body.reduced-motion #lumo-pill.efeito-brilho, body.lumo-eco #lumo-pill.efeito-brilho { animation: none; }
 @keyframes lumoSparkle { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
 /* Correções pedidas pelo Vitor */
 .brand-dot { animation: none !important; }
 #lumo-steam-card { border-radius: 18px; padding: 14px; background: linear-gradient(145deg, rgba(27,40,56,.85), rgba(13,20,32,.9)); border: 1px solid rgba(102,192,244,.25); }
 #lumo-steam-card input, #lumo-steam-card button { border-radius: 12px; }
-#view-resumo .card { border-radius: 18px; }
+#view-resumo .card { border-radius: var(--card-radius, 18px); }
 #lumo-points-box .btn-primary { padding: 4px 12px; border-radius: 999px; font-size: 11px; }
 /* Música: cápsula parada, olhos originais alternando (respeitando reduced-motion, eco e expressões temporárias) */
 #lumo-pill.dancing:not(.hop):not(.thinking):not(.efeito-brilho) { animation: none; }

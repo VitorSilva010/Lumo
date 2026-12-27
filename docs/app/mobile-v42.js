@@ -423,6 +423,8 @@
     const badge = document.getElementById('wp-room-badge');
     if (inp) inp.value = wpRoom;
     if (badge) badge.textContent = 'Sala ' + wpRoom;
+    clearInterval(wpTimer);
+    wpTimer = setInterval(pollWpRoom, 4500);
   }
 
   renderStreamingShelf();
@@ -471,13 +473,13 @@ window.lumoNotify = function (title, body) {
     card.className = 'card';
     card.id = 'lm-exclusive';
     card.innerHTML = `
-      <div class="label-xs">Só no Mobile</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-        <button type="button" class="btn-primary" id="lm-voice">Falar com o Lumo</button>
-        <button type="button" class="btn-primary" id="lm-shake-toggle">Agitar p/ enviar texto</button>
+      <div class="card-title" style="margin-bottom:4px !important;">Só no Mobile</div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;">
+        <button type="button" class="btn sm primary" id="lm-voice">Falar com o Lumo</button>
+        <button type="button" class="btn sm soft" id="lm-shake-toggle">Agitar p/ enviar texto</button>
       </div>
-      <div id="lm-battery" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Agite o celular para preparar o texto copiado pro PC.</div>`;
+      <div id="lm-battery" style="font-size:12px;color:var(--muted);margin-top:2px;"></div>
+      <div style="font-size:11px;color:var(--muted);">Agite o celular para preparar o texto copiado pro PC.</div>`;
     resumo.appendChild(card);
 
     document.getElementById('lm-voice').onclick = () => {
@@ -543,10 +545,10 @@ window.lumoNotify = function (title, body) {
   const card = document.getElementById('lm-exclusive');
   if (!card || document.getElementById('lm-geo-btn')) return;
   const row = document.createElement('div');
-  row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;';
+  row.style.cssText = 'display:flex;gap:7px;flex-wrap:wrap;';
   row.innerHTML = `
-    <button type="button" class="btn-primary" id="lm-geo-btn">Lembrar ao chegar aqui</button>
-    <button type="button" class="btn-primary" id="lm-qr-btn">Escanear QR</button>`;
+    <button type="button" class="btn sm soft" id="lm-geo-btn">Lembrar ao chegar aqui</button>
+    <button type="button" class="btn sm soft" id="lm-qr-btn">Escanear QR</button>`;
   card.appendChild(row);
 
   document.getElementById('lm-geo-btn').onclick = () => {
