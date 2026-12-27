@@ -1179,7 +1179,7 @@ function formatSize(b) { return b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b
 function renderPocket() {
   document.getElementById('sub-bolso').textContent = pocketFiles.length ? `${pocketFiles.length} arquivo(s)` : 'JPG · WebP · PDF';
   const list = document.getElementById('pocket-list');
-  if (!pocketFiles.length) { list.innerHTML = '<div style="font-size:11.5px; color:var(--muted); text-align:center; margin-top:12px;">Salvos em <strong>Área de Trabalho\\Lumo_Arquivos</strong>.</div>'; return; }
+  if (!pocketFiles.length) { list.innerHTML = '<div style="font-size:11.5px; color:var(--muted); text-align:center; margin-top:12px;">Salvos em <strong>Área de Trabalho&#92;Lumo_Arquivos</strong>.</div>'; return; }
   list.innerHTML = '';
   pocketFiles.forEach((f, idx) => {
     const isImg = f.type.startsWith('image/');
@@ -1478,7 +1478,7 @@ async function checkForUpdates(silent = true) {
       if (canAutoNow) await installRealUpdate(true, newVer, false);
       else if (autoInstallUpdates) pendingAutoUpdate = newVer;
     } else if (!silent) {
-      document.getElementById('update-cfg-status').textContent = `Você já está na v${window.__lumoAppVersion || '4.2.6'} (mais recente)!`;
+      document.getElementById('update-cfg-status').textContent = `Você já está na v${window.__lumoAppVersion || '4.2.26'} (mais recente)!`;
     }
   } catch (err) {
     if (!silent) document.getElementById('update-cfg-status').textContent = 'Erro: ' + String(err).slice(0, 58);
@@ -1859,7 +1859,7 @@ setInterval(() => {
 
 // Versão dinâmica puxada direto do binário Tauri (Cargo.toml)
 (async function syncDynamicAppVersion() {
-  window.__lumoAppVersion = '4.2.6'; // fallback; substituído por get_app_version
+  window.__lumoAppVersion = '4.2.26'; // fallback; substituído por get_app_version
   if (!invoke) return;
   try {
     const v = await invoke('get_app_version');

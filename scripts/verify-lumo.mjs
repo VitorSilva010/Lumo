@@ -107,11 +107,13 @@ test('chat-ux.js protege <code> inline contra formatação de asteriscos', () =>
 });
 
 // 5. Integridade da identidade intocável e acessibilidade reduced-motion
-test('Identidade preservada: cor âmbar #f6b974, cápsula parada e musicBob alternando (0.52s / 0.26s)', () => {
+test('Identidade preservada: âmbar, cápsula parada, musicBob 0.12s fora da dança e lumoJamBob restaurado', () => {
   const css = fs.readFileSync(path.join(ROOT, 'src/lumo.css'), 'utf8');
   assert.ok(css.includes('--accent: #f6b974'), 'Cor original âmbar #f6b974 ausente');
   assert.ok(css.includes('@keyframes musicBob'), '@keyframes musicBob ausente');
-  assert.ok(css.includes('animation-delay: 0.26s;'), 'Delay alternado 0.26s do olho direito ausente');
+  assert.ok(/\.face\.music \.eye\.right \{ animation-delay: 0\.12s; \}/.test(css), 'Delay original 0.12s do olho direito fora da dança ausente');
+  assert.ok(css.includes('@keyframes lumoJamBob'), '@keyframes lumoJamBob ausente');
+  assert.ok(/#lumo-pill\.expr-jamming #lumo-face \{\s*animation: lumoJamBob/.test(css), 'Balanço do rosto no Jam não restaurado');
   assert.equal(/#lumo-pill\.dancing\s*\{\s*animation:\s*none\s*!important/.test(css), false, 'Override !important em #lumo-pill.dancing não deve esmagar animações/reduced-motion');
   assert.equal(/#lumo-pill\.dancing\s+\.eye\s*\{[^}]*!important/.test(css), false, 'Override !important em #lumo-pill.dancing .eye não deve derrotar prefers-reduced-motion');
 });
@@ -124,10 +126,14 @@ test('prefers-reduced-motion presente no Desktop, janelas auxiliares, PWA Mobile
 });
 
 // 6. Contrato IPC Rust <-> JS e CSP
-test('CSP permite data: em connect-src e comandos IPC batem 1-para-1 com lib.rs', () => {
+test('CSP: data: em connect-src só p/ fetch(f.dataUrl) do Bolso; IPC bate 1-para-1 com lib.rs', () => {
   const conf = JSON.parse(fs.readFileSync(path.join(ROOT, 'src-tauri/tauri.conf.json'), 'utf8'));
   const csp = conf.app.security.csp;
+  // data: é dependência real: app.js/docs.js fazem fetch(f.dataUrl) nos
+  // arquivos do Bolso. Sem isso o leitor/conversor quebra. Não remover.
   assert.ok(/connect-src[^;]*\bdata:/.test(csp), 'data: ausente em connect-src da CSP');
+  const bolso = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'src/docs.js'), 'utf8');
+  assert.ok(bolso.includes('fetch(f.dataUrl)'), 'fetch(f.dataUrl) sumiu: reavaliar data: na CSP');
 
   const rs = fs.readFileSync(path.join(ROOT, 'src-tauri/src/lib.rs'), 'utf8');
   const mh = rs.match(/generate_handler!\[([\s\S]*?)\]/);
@@ -299,11 +305,11 @@ test('game-guard.js ignora títulos de jogos em Explorer/Spotify/Code e detecta 
   assert.equal(sandbox.evaluateUniversalGame({ active_exe: 'chrome.exe', active_window: 'Cyberpunk 2077 - GeForce NOW', is_game: false }).detected, true);
 });
 
-// 11. Invariantes visuais (zero salto de 6px no cinema, grade 3x2 de olhos, sem content-visibility em .card, mobile sem duplo padding)
+// 11. Invariantes visuais (drop alinhado ao padding real de 22px, grade original de 5 olhos, sem content-visibility em .card)
 test('Invariantes visuais de CSS desktop e mobile verificados estaticamente', () => {
   const css = fs.readFileSync(path.join(ROOT, 'src/lumo.css'), 'utf8');
   assert.ok(/#drop-capsule\s*\{[^}]*top:\s*22px;/.test(css), '#drop-capsule deve alinhar em top: 22px com #app padding-top: 22px');
-  assert.ok(/\.cs-grid\.eyes-grid\s*\{\s*grid-template-columns:\s*repeat\(3,\s*1fr\)/.test(css), '.eyes-grid deve usar 3 colunas equilibradas para os 6 estilos');
+  assert.ok(/\.cs-grid\.eyes-grid\s*\{\s*grid-template-columns:\s*repeat\(5,\s*1fr\)/.test(css), '.eyes-grid deve voltar às 5 colunas originais');
   assert.equal(/\.card\s*\{\s*content-visibility:\s*auto/.test(css), false, '.card não deve ter content-visibility: auto que recorta popovers');
   assert.ok(css.includes('mask-image: url("data:image/svg+xml'), 'Onda musical da cápsula deve usar mask-image acoplado a var(--accent)');
   assert.ok(css.includes('#view-resumo .card { border-radius: var(--card-radius, 18px); }'), '#view-resumo .card deve respeitar --card-radius');
@@ -320,6 +326,9 @@ test('Hardening de segurança Rust (sysinfo nativo, Known Folders, symlinks) e f
   const csp = conf.app.security.csp;
   assert.ok(csp.includes('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'), 'pdf.min.js exato deve constar na CSP');
   assert.equal(/script-src[^;]*https:\/\/cdnjs\.cloudflare\.com(?:\s|;)/.test(csp), false, 'Domínio cdnjs inteiro não deve ser aberto em script-src');
+  const docsJs = fs.readFileSync(path.join(ROOT, 'src/docs.js'), 'utf8');
+  assert.ok(docsJs.includes("s.integrity = 'sha384-"), 'pdf.js remoto sem trava SRI em docs.js');
+  assert.ok(docsJs.includes("s.crossOrigin = 'anonymous'"), 'pdf.js SRI exige crossOrigin anonymous');
 
   const rs = fs.readFileSync(path.join(ROOT, 'src-tauri/src/lib.rs'), 'utf8');
   assert.equal(rs.includes('Get-CimInstance'), false, 'system_stats não deve invocar PowerShell Get-CimInstance');
@@ -334,12 +343,42 @@ test('Hardening de segurança Rust (sysinfo nativo, Known Folders, symlinks) e f
 });
 
 // 13. Deduplicação de loops em segundo plano e sincronismo da grade de 8 tiles
-test('Loops duplicados de clipboard/soneca removidos e grade Resumo 8-tiles unificada', () => {
+test('Clipboard sem polling duplicado, soneca/sacudida Pro restauradas com guardas e sem guardar segredo', () => {
   const alivePro = fs.readFileSync(path.join(ROOT, 'src/lumo-alive-pro.js'), 'utf8');
   assert.equal(alivePro.includes('setInterval(pollClipboardOnce'), false, 'Polling duplicado de clipboard deve ser removido de lumo-alive-pro.js');
   assert.ok(alivePro.includes('lumo-clipboard-seen'), 'lumo-alive-pro.js deve escutar lumo-clipboard-seen');
+  assert.ok(alivePro.includes("setAliveExpression('sleepy', 0)"), 'Soneca automática Pro não restaurada');
+  assert.ok(alivePro.includes("setAliveExpression('dizzy', 2300)"), 'Sacudida Pro não restaurada');
+  assert.ok(alivePro.includes("face.classList.contains('dizzy')"), 'Sacudida Pro sem guarda contra duplicar o app.js');
+  assert.ok(alivePro.includes('function looksLikeSecret(text)'), 'Purga de segredo do clipboard ausente');
+  assert.ok(alivePro.includes('if (looksLikeSecret(text)) return;'), 'Clipboard aceita segredo na entrada');
+  const mSecret = alivePro.match(/function looksLikeSecret\(text\) \{[\s\S]*?\n  \}/);
+  assert.ok(mSecret, 'looksLikeSecret não extraível');
+  const ctxSecret = {};
+  vm.runInNewContext(`${mSecret[0]}; this.fn = looksLikeSecret;`, ctxSecret);
+  assert.equal(ctxSecret.fn('sk-abc123456789'), true);
+  assert.equal(ctxSecret.fn('senha: exemplo'), true);
+  assert.equal(ctxSecret.fn('https://exemplo.com/pagina'), false);
+  assert.equal(ctxSecret.fn('texto comum copiado'), false);
   const streamJs = fs.readFileSync(path.join(ROOT, 'src/lumo-stream.js'), 'utf8');
   assert.ok(streamJs.includes("byId('tile-video')"), 'ensureStreamTile deve preservar posição de tile-video');
+});
+
+// 14. Correções da revisão: Watch Party mantém cor, barra única e versão 4.2.26
+test('Watch Party mantém cor anterior, barra única visível e versão 4.2.26 consistente', () => {
+  const wp = fs.readFileSync(path.join(ROOT, 'src/watch-party.js'), 'utf8');
+  assert.ok(wp.includes('safeHexColor(color, currentThemeColor)'), 'applyTheme ainda pode resetar cor pra âmbar');
+  for (const rel of ['src/docs.js', 'src/app.js']) {
+    const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(txt.includes('Área de Trabalho&#92;Lumo_Arquivos'), `Barra única ausente em ${rel}`);
+    assert.equal(txt.includes('Área de Trabalho\\\\Lumo_Arquivos'), false, `Barra dupla no fonte de ${rel}`);
+  }
+  const cargo = fs.readFileSync(path.join(ROOT, 'src-tauri/Cargo.toml'), 'utf8');
+  const conf = JSON.parse(fs.readFileSync(path.join(ROOT, 'src-tauri/tauri.conf.json'), 'utf8'));
+  const sw = fs.readFileSync(path.join(ROOT, 'docs/app/sw.js'), 'utf8');
+  assert.ok(cargo.includes('version = "4.2.26"'), 'Cargo.toml fora de 4.2.26');
+  assert.equal(conf.version, '4.2.26');
+  assert.ok(sw.includes('lumo-mobile-v4.2.26-1'), 'Cache do PWA fora de 4.2.26');
 });
 
 console.log(`\nResultado: ${passed} passou(aram), ${failed} falhou(aram).`);

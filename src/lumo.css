@@ -164,7 +164,7 @@ svg.ic-lg { width: 18px; height: 18px; }
 .face.focused .eye { height: 11px !important; width: 15px !important; border-radius: 3px 3px 8px 8px !important; transform: translateY(1px) !important; }
 .face.sweat .eye { height: 12px !important; width: 14px !important; border-radius: 6px !important; transform: translateY(1px) !important; }
 .face.music .eye { animation: musicBob 0.52s infinite alternate cubic-bezier(0.22, 1, 0.36, 1); }
-.face.music .eye.right { animation-delay: 0.26s; }
+.face.music .eye.right { animation-delay: 0.12s; }
 @keyframes musicBob { from { transform: translateY(2px) scaleY(0.92); } to { transform: translateY(-3px) scaleY(1.08); } }
 .face.thinking .eye { animation: thinkEye 0.9s infinite alternate ease-in-out; }
 .face.thinking .eye.right { animation-delay: 0.22s; }
@@ -4236,8 +4236,8 @@ body.reduced-motion #pill-dl-bar {
   gap: 6px;
 }
 .cs-grid.eyes-grid {
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
 }
 .cs-btn {
   position: relative;
@@ -6318,8 +6318,15 @@ body.lumo-eco #lumo-pill.expr-dizzy #lumo-face {
   100% { rotate: -10deg; }
 }
 #lumo-pill.expr-jamming #lumo-face {
-  /* Rosto permanece estável enquanto os olhos alternam com musicBob */
-  animation: none;
+  animation: lumoJamBob 0.56s ease-in-out infinite alternate;
+}
+body.reduced-motion #lumo-pill.expr-jamming #lumo-face,
+body.lumo-eco #lumo-pill.expr-jamming #lumo-face {
+  animation: none !important;
+}
+@keyframes lumoJamBob {
+  from { rotate: -2.4deg; scale: 0.99; }
+  to   { rotate: 2.4deg;  scale: 1.03; }
 }
 
 /* Óculos escuros da expressão Cool */

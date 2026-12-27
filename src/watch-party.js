@@ -53,11 +53,15 @@
     { urls: 'stun:stun.cloudflare.com:3478' }
   ];
 
-  const safeHexColor = (c) => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#f6b974');
+  const isHexColor = (c) => /^#[0-9a-fA-F]{6}$/.test(c || '');
+  const safeHexColor = (c, fallback = '#f6b974') => (isHexColor(c) ? c : fallback);
+  // Cor do usuário já aplicada: dado inválido/ausente nunca reseta pro âmbar.
+  let currentThemeColor = safeHexColor(boot.color);
 
   // Aplica tema herdado do Lumo
   function applyTheme(color, surface) {
-    const safe = safeHexColor(color);
+    const safe = safeHexColor(color, currentThemeColor);
+    currentThemeColor = safe;
     document.documentElement.style.setProperty('--accent', safe);
     const r = parseInt(safe.slice(1, 3), 16);
     const g = parseInt(safe.slice(3, 5), 16);
