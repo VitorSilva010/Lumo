@@ -115,36 +115,9 @@
     }
   }
 
-  // Modo Soneca automático após 3 min de inatividade
-  sleepyTimer = setInterval(() => {
-    if (window.lumoEcoMode || musicJamming) return;
-    const expanded = typeof isExpanded !== 'undefined' && isExpanded;
-    if (!expanded && activeExpr === 'normal' && (Date.now() - lastActivityAt) > 180000) {
-      setAliveExpression('sleepy', 0);
-    }
-  }, 15000);
-
-  // Detector leve de sacudida ("dizzy") restrito à cápsula (olhos já são rastreados nativamente no app.js)
-  let shakeScore = 0, lastMx = 0, lastDxSign = 0, lastMoveTime = 0;
-  pill.addEventListener('pointermove', (e) => {
-    markUserActive();
-    const now = performance.now();
-    const diff = e.clientX - lastMx;
-    const sign = diff > 6 ? 1 : (diff < -6 ? -1 : 0);
-    if (sign && sign !== lastDxSign && (now - lastMoveTime) < 220) {
-      shakeScore++;
-      lastDxSign = sign;
-      if (shakeScore >= 5 && activeExpr !== 'dizzy') {
-        shakeScore = 0;
-        setAliveExpression('dizzy', 2300);
-        if (typeof say === 'function') say('Opa! Calma aí que fiquei tonto!', 2200, true);
-      }
-    } else if (now - lastMoveTime > 380) {
-      shakeScore = 0;
-    }
-    lastMx = e.clientX;
-    lastMoveTime = now;
-  }, { passive: true });
+  // Soneca automática e sacudida ("dizzy") ficam centralizadas no app.js para evitar dupla escala/fala;
+  // aqui só acordamos se o usuário escolheu "sleepy" manualmente no Estúdio de Expressões.
+  pill.addEventListener('pointerdown', markUserActive, { passive: true });
   window.addEventListener('keydown', markUserActive, { passive: true });
   window.addEventListener('pointerdown', markUserActive, { passive: true });
 
@@ -434,7 +407,9 @@
     }
     if (txt) pushClipText(txt);
   }
-  setInterval(pollClipboardOnce, 2200);
+  window.addEventListener('lumo-clipboard-seen', (ev) => {
+    if (isPro() && ev?.detail) pushClipText(ev.detail);
+  });
   document.addEventListener('copy', () => setTimeout(pollClipboardOnce, 180));
 
   function esc(s) {

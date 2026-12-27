@@ -410,11 +410,6 @@
       viewUtil.appendChild(card);
     }
 
-    const nextHour = new Date(Date.now() + 30 * 60000);
-    const defaultTime = `${String(nextHour.getHours()).padStart(2, '0')}:${String(nextHour.getMinutes()).padStart(2, '0')}`;
-    const prevTime = document.getElementById('rem-time-inp')?.value || defaultTime;
-    const prevText = document.getElementById('rem-text-inp')?.value || '';
-
     const itemsHtml = reminders.length
       ? reminders.map((r) => `
           <div class="rem-item">
@@ -428,13 +423,27 @@
           </div>`).join('')
       : `<div style="font-size:10.5px; color:var(--muted); text-align:center; padding:6px 2px;">Nenhum lembrete agendado. Crie abaixo ou digite <strong>/lembrar 18:30 ...</strong> na barra rápida.</div>`;
 
+    const countText = `${reminders.length} ativo${reminders.length === 1 ? '' : 's'}`;
+    const existingList = card.querySelector('.rem-list');
+    const existingCount = card.querySelector('#rem-active-count');
+    if (existingList && existingCount) {
+      existingList.innerHTML = itemsHtml;
+      existingCount.textContent = countText;
+      return;
+    }
+
+    const nextHour = new Date(Date.now() + 30 * 60000);
+    const defaultTime = `${String(nextHour.getHours()).padStart(2, '0')}:${String(nextHour.getMinutes()).padStart(2, '0')}`;
+    const prevTime = document.getElementById('rem-time-inp')?.value || defaultTime;
+    const prevText = document.getElementById('rem-text-inp')?.value || '';
+
     card.innerHTML = `
       <div class="label-xs" style="display:flex; align-items:center; justify-content:space-between;">
         <span style="display:inline-flex; align-items:center; gap:6px;">
           <span style="width:14px; height:14px; color:var(--accent); display:inline-flex;">${ICONS.alarm}</span>
           Lembretes por Horário
         </span>
-        <span style="color:var(--muted); font-size:10px; font-weight:600;">${reminders.length} ativo${reminders.length === 1 ? '' : 's'}</span>
+        <span id="rem-active-count" style="color:var(--muted); font-size:10px; font-weight:600;">${countText}</span>
       </div>
       <form class="rem-form" onsubmit="LumoReminders.submitForm(event)">
         <input type="time" id="rem-time-inp" class="rem-time-inp" value="${esc(prevTime)}" required />
@@ -493,7 +502,7 @@
     previewEl.id = 'spotlight-preview';
     dock.insertBefore(previewEl, form);
     previewEl.addEventListener('mousedown', (e) => e.preventDefault());
-    previewEl.addEventListener('click', () => executeMatch());
+    previewEl.addEventListener('click', () => executeMatch(true));
   }
 
   // Adiciona chips /lembrar e /tr discretamente nos comandos rápidos
@@ -528,7 +537,7 @@
       <span class="sp-hint">${esc(m.hint)}</span>`;
   }
 
-  async function executeMatch() {
+  async function executeMatch(fromPreviewClick = false) {
     const m = currentMatch || (input ? evaluateSpotlight(input.value) : null);
     if (!m) return false;
 
@@ -558,6 +567,10 @@
       if (input) input.value = `Traduza de forma natural (se estiver em inglês, traduza para português; se estiver em português, traduza para inglês). Responda apenas com a tradução:\n\n${m.text}`;
       currentMatch = null;
       previewEl?.classList.remove('show');
+      if (fromPreviewClick && typeof window.quickCommand === 'function') {
+        window.quickCommand({ preventDefault() {} });
+        return true;
+      }
       return false; // deixa o quickCommand original enviar para a IA
     }
     return false;
