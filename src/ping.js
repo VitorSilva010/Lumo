@@ -272,14 +272,19 @@
     }
   }
 
+  const MAX_REAL_ID = 1e11;
+
   async function pollPing() {
     if (!currentRoom || polling) return;
+    if (typeof isShuttingDown !== 'undefined' && isShuttingDown) return;
+    const reqRoom = currentRoom;
     polling = true;
     try {
-      const url = `${PING_API}?room=${encodeURIComponent(currentRoom)}&since=${lastId}`;
-      const res = await fetch(url);
-      if (!res.ok) return;
+      const url = `${PING_API}?room=${encodeURIComponent(reqRoom)}&since=${lastId}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(9000) });
+      if (!res.ok || reqRoom !== currentRoom) return;
       const data = await res.json().catch(() => ({}));
+      if (reqRoom !== currentRoom) return;
       const incoming = Array.isArray(data.messages) ? data.messages : [];
       let added = false;
 
@@ -287,7 +292,7 @@
         if (seenIds.has(m.id)) continue;
         seenIds.add(m.id);
         messages.push(m);
-        if (m.id > lastId) lastId = m.id;
+        if (typeof m.id === 'number' && m.id < MAX_REAL_ID && m.id > lastId) lastId = m.id;
         added = true;
 
         if (initializedRoom && m.sender_id !== myId) {
@@ -319,8 +324,9 @@
 
   async function sendPingPayload(kind, body) {
     if (!currentRoom || !body) return;
+    const reqRoom = currentRoom;
     const payload = {
-      room: currentRoom,
+      room: reqRoom,
       sender_id: myId,
       sender_name: getMyName(),
       sender_color: getMyAccentHex(),
@@ -331,12 +337,14 @@
       const res = await fetch(PING_API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(9000)
       });
       const data = await res.json();
-      if (res.ok && data.ok) {
+      if (res.ok && data.ok && reqRoom === currentRoom) {
+        const realId = typeof data.id === 'number' && data.id < MAX_REAL_ID ? data.id : null;
         const msgObj = {
-          id: data.id || Date.now(),
+          id: realId || ('tmp_' + Date.now()),
           sender_id: myId,
           sender_name: payload.sender_name,
           sender_color: payload.sender_color,
@@ -347,7 +355,7 @@
         if (!seenIds.has(msgObj.id)) {
           seenIds.add(msgObj.id);
           messages.push(msgObj);
-          if (msgObj.id > lastId) lastId = msgObj.id;
+          if (realId && realId > lastId) lastId = realId;
           renderFeed(true);
           updateSummaryStrip();
         }

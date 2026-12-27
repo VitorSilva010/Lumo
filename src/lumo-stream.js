@@ -58,6 +58,8 @@
         await invoke('save_api_key', { provider: 'twitch_auth', apiKey: JSON.stringify(twAuth) });
       }
       localStorage.removeItem(AUTH_KEY);
+      if (typeof syncAuthUI === 'function') syncAuthUI();
+      if (typeof renderChatFeed === 'function') renderChatFeed();
     } catch (_) {}
   })();
 
@@ -836,14 +838,23 @@
       notifyCapsule(`Chat da Twitch conectado em #${cfg.channel}!`, 2600);
     };
 
+    let ircRenderRaf = 0;
     ws.onmessage = (ev) => {
       const lines = String(ev.data || '').split('\r\n');
       for (const l of lines) if (l) parseIrcLine(l);
+      if (!ircRenderRaf && typeof renderChatFeed === 'function') {
+        ircRenderRaf = requestAnimationFrame(() => {
+          ircRenderRaf = 0;
+          renderChatFeed();
+        });
+      }
     };
 
     ws.onerror = () => {};
 
+    const sock = ws;
     ws.onclose = () => {
+      if (ws !== sock) return;
       ws = null;
       if (manualDisconnect) {
         wsState = 'disconnected';
@@ -870,8 +881,13 @@
     aiBatchTimer = 0;
     aiQueue = [];
     if (ws) {
-      try { ws.close(); } catch (_) {}
+      const old = ws;
       ws = null;
+      old.onopen = null;
+      old.onmessage = null;
+      old.onerror = null;
+      old.onclose = null;
+      try { old.close(); } catch (_) {}
     }
     wsState = 'disconnected';
     if (!silent) {
@@ -1360,6 +1376,9 @@
   setTimeout(ensureStreamTile, 320);
   setTimeout(ensureStreamTile, 1050);
 
+  if (cfg.noGameMode) {
+    setTimeout(() => applyNoGameMode(true), 400);
+  }
   if (cfg.obsInvisible) {
     setTimeout(() => applyObsInvisible(true, true), 450);
   }

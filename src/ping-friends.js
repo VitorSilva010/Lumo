@@ -56,6 +56,7 @@
           : `<rect x="10.2" y="13.8" width="4.4" height="6.8" rx="2.2" fill="${col}"/><rect x="21.4" y="13.8" width="4.4" height="6.8" rx="2.2" fill="${col}"/>`)
       : `<path d="M10 17.5c1 1.3 3 1.3 4 0" stroke="${col}" stroke-width="1.9" stroke-linecap="round" opacity="0.72"/><path d="M22 17.5c1 1.3 3 1.3 4 0" stroke="${col}" stroke-width="1.9" stroke-linecap="round" opacity="0.72"/>`;
     return `<svg class="pf-lumo-svg" viewBox="0 0 36 36" fill="none">
+      ${_hpSvg}
       <rect x="1.8" y="6.2" width="32.4" height="23.6" rx="11.8" fill="#0b0f18" stroke="${col}" stroke-width="2.1"/>
       <rect x="4" y="8.4" width="28" height="19.2" rx="9.6" fill="${col}" fill-opacity="0.11"/>
       ${eyes}
@@ -346,7 +347,7 @@
     const tileSub = document.getElementById('ping-strip-sub');
     const tile = document.getElementById('tile-ping');
     const onlineCount = friends.filter((f) => f.online).length;
-    if (tile) tile.classList.toggle('connected', onlineCount > 0 || tile.classList.contains('connected'));
+    if (tile) tile.classList.toggle('connected', onlineCount > 0 || Boolean(localStorage.getItem('lumo_ping_room')));
     if (tileBadge) {
       if (total > 0) {
         tileBadge.textContent = total > 9 ? '9+' : String(total);
@@ -901,30 +902,36 @@
     try {
       const { ok, data } = await apiPost(payload);
       if (ok && data.ok) {
+        const sameRoom = activeFriend && activeFriend.room_code === roomCode;
         if (isRealId(data.id)) {
           const realId = Number(data.id);
           optimistic.id = realId;
           optimistic._pending = false;
           if (data.created_at) optimistic.created_at = data.created_at;
-          dmSeen.add(realId);
-          if (realId > dmLastId) dmLastId = realId;
-          readMap[roomCode] = dmLastId;
-          saveReadMap();
-          saveDmCache(roomCode, dmMsgs);
-          renderDmFeed(true);
-        } else {
+          if (sameRoom) {
+            dmSeen.add(realId);
+            if (realId > dmLastId) dmLastId = realId;
+            readMap[roomCode] = dmLastId;
+            saveReadMap();
+            saveDmCache(roomCode, dmMsgs);
+            renderDmFeed(true);
+          } else {
+            readMap[roomCode] = Math.max(Number(readMap[roomCode] || 0), realId);
+            saveReadMap();
+          }
+        } else if (sameRoom) {
           // Se o servidor não devolveu o ID numérico, busca imediatamente para reconciliar sem corromper dmLastId
           pollActiveDm();
         }
       } else {
         optimistic._pending = false;
         optimistic._failed = true;
-        renderDmFeed(false);
+        if (activeFriend && activeFriend.room_code === roomCode) renderDmFeed(false);
       }
     } catch (_) {
       optimistic._pending = false;
       optimistic._failed = true;
-      renderDmFeed(false);
+      if (activeFriend && activeFriend.room_code === roomCode) renderDmFeed(false);
       if (typeof say === 'function') say('Sem conexão ao enviar mensagem.', 2200, true);
     }
   }

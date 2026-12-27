@@ -1,9 +1,24 @@
 // === LUMO DRIVE: biblioteca musical da conta própria do usuário ===
 (function initLumoDrive() {
   const API = typeof API_BASE !== 'undefined' ? API_BASE : 'https://lumo-ai.sivavieiravitor.workers.dev';
-  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   let audio = null;
+  let currentBlobUrl = '';
+  let playSeq = 0;
   let files = [];
+
+  function stopDriveAudio() {
+    playSeq++;
+    if (audio) {
+      try { audio.pause(); } catch (_) {}
+      audio.src = '';
+      audio = null;
+    }
+    if (currentBlobUrl) {
+      URL.revokeObjectURL(currentBlobUrl);
+      currentBlobUrl = '';
+    }
+  }
 
   function mount() {
     const view = document.getElementById('lm-music-pane') || document.getElementById('view-midia');
@@ -24,13 +39,18 @@
     view.appendChild(card);
     document.getElementById('ld-connect').onclick = connect;
     document.getElementById('ld-refresh').onclick = refresh;
-    document.getElementById('ld-stop').onclick = () => { if (audio) { audio.pause(); audio = null; } };
+    document.getElementById('ld-stop').onclick = stopDriveAudio;
     document.getElementById('ld-share').onclick = async () => {
       if (!files.length) { if (typeof say === 'function') say('Conecte o Drive e atualize a lista primeiro.', 2800, true); return; }
       const list = files.map((f) => f.name.replace(/\.[^.]+$/, '')).join('\n');
       try { await navigator.clipboard.writeText('Minha playlist no Lumo:\n' + list); if (typeof say === 'function') say('Lista copiada! Cole onde quiser compartilhar.', 3000, true); } catch (_) {}
     };
-    refresh();
+    const box = document.getElementById('ld-list');
+    if (window.LumoAccount?.getToken && window.LumoAccount.getToken()) {
+      refresh();
+    } else if (box) {
+      box.innerHTML = '<span style="color:var(--muted)">Toque em Atualizar lista após entrar na Conta Lumo.</span>';
+    }
   }
 
   async function connect() {
@@ -49,7 +69,7 @@
     const box = document.getElementById('ld-list');
     if (!box) return;
     try {
-      const r = await fetch(API + '/drive/list', { headers: { 'X-Lumo-Client': 'lumo-desktop-v1' } });
+      const r = await fetch(API + '/drive/list', { headers: { 'X-Lumo-Client': 'lumo-desktop-v1' }, signal: AbortSignal.timeout(8000) });
       const d = await r.json().catch(() => ({}));
       if (!d.connected) { box.innerHTML = '<span style="color:var(--muted)">Drive ainda não conectado.</span>'; return; }
       files = Array.isArray(d.files) ? d.files : [];
@@ -63,20 +83,27 @@
 
   async function play(file) {
     if (!file) return;
+    const mySeq = ++playSeq;
     try {
       if (typeof say === 'function') say('Carregando do seu Drive: ' + file.name, 2600, true);
       const r = await fetch(API + '/drive/stream?id=' + encodeURIComponent(file.id), { headers: { 'X-Lumo-Client': 'lumo-desktop-v1' } });
       if (!r.ok) throw new Error('stream');
       const blob = await r.blob();
-      if (audio) audio.pause();
-      audio = new Audio(URL.createObjectURL(blob));
+      if (mySeq !== playSeq) return;
+      stopDriveAudio();
+      playSeq = mySeq;
+      currentBlobUrl = URL.createObjectURL(blob);
+      audio = new Audio(currentBlobUrl);
+      audio.onended = () => {
+        if (mySeq === playSeq) stopDriveAudio();
+      };
       await audio.play();
     } catch (_) {
-      if (typeof say === 'function') say('Não consegui tocar esse arquivo do Drive.', 3000, true);
+      if (mySeq === playSeq && typeof say === 'function') say('Não consegui tocar esse arquivo do Drive.', 3000, true);
     }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
   else mount();
-  window.LumoDrive = { refresh, connect };
+  window.LumoDrive = { refresh, connect, stop: stopDriveAudio };
 })();

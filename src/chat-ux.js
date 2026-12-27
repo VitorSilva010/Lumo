@@ -9,14 +9,19 @@
 
   function renderInlineMarkdown(raw) {
     let s = escHtml(raw);
-    // Código inline `...`
-    s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    // Código inline `...` protegido contra formatação interna de * / **
+    const codeSlots = [];
+    s = s.replace(/`([^`\n]+)`/g, (_, inner) => {
+      const idx = codeSlots.push(`<code>${inner}</code>`) - 1;
+      return `\u0000CODE${idx}\u0000`;
+    });
     // Negrito + itálico ***...***
     s = s.replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong><em>$1</em></strong>');
     // Negrito **...**
     s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-    // Itálico *...*
-    s = s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+    // Itálico *...* (evita expressões tipo 2 * 3 * 4 exigindo não começar/terminar com espaço)
+    s = s.replace(/(^|[\s(])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+    s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codeSlots[Number(i)] || '');
     return s;
   }
 
@@ -55,7 +60,7 @@
     ta.dataset.shiftEnterBound = '1';
     ta.addEventListener('input', () => autoResize(ta));
     ta.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         const form = ta.closest('form');
         if (form) {

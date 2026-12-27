@@ -1353,7 +1353,7 @@
         tasks.forEach((t, i) => {
           const row = document.createElement('div');
           row.className = 'task-item' + (t.done ? ' done' : '');
-          row.innerHTML = `<div class="task-left" onclick="toggleTask(${i})"><div class="chk">${t.done ? '' : ''}</div><span>${esc(t.text)}</span></div><button class="del" type="button" onclick="delTask(${i})">×</button>`;
+          row.innerHTML = `<div class="task-left" onclick="toggleTask(${i})"><div class="chk">${t.done ? '✓' : ''}</div><span>${esc(t.text)}</span></div><button class="del" type="button" onclick="delTask(${i})">×</button>`;
           list.appendChild(row);
         });
       }
@@ -1627,7 +1627,7 @@
     }
 
     function renderFriendDmFeed() {
-      const _rawDm = typeof friendDmMsgs !== 'undefined' ? friendDmMsgs : [];
+      const _rawDm = typeof dmMsgs !== 'undefined' ? dmMsgs : [];
       if (Array.isArray(_rawDm)) {
         for (let i = _rawDm.length - 1; i >= 0; i--) {
           const jp = parseMobJam(_rawDm[i]?.body);
@@ -1850,8 +1850,9 @@
         });
         const data = await res.json();
         if (res.ok && data.ok) {
+          const realId = typeof data.id === 'number' && data.id < 1e11 ? data.id : null;
           const msg = {
-            id: data.id || Date.now(),
+            id: realId || ('tmp_' + Date.now()),
             room_code: activeFriend.room_code,
             sender_uid: myPingId,
             sender_name: payload.name,
@@ -1863,7 +1864,7 @@
           if (!dmSeen.has(msg.id)) {
             dmSeen.add(msg.id);
             dmMsgs.push(msg);
-            if (msg.id > dmLastId) dmLastId = msg.id;
+            if (realId && realId > dmLastId) dmLastId = realId;
             dmReadMap[activeFriend.room_code] = dmLastId;
             localStorage.setItem('lm_dm_read_map', JSON.stringify(dmReadMap));
             renderFriendDmFeed();
@@ -2002,11 +2003,12 @@
         });
         const data = await res.json();
         if (res.ok && data.ok) {
-          const obj = { id: data.id || Date.now(), ...payload, created_at: data.created_at || Date.now() };
+          const realId = typeof data.id === 'number' && data.id < 1e11 ? data.id : null;
+          const obj = { id: realId || ('tmp_' + Date.now()), ...payload, created_at: data.created_at || Date.now() };
           if (!pingSeen.has(obj.id)) {
             pingSeen.add(obj.id);
             pingMsgs.push(obj);
-            if (obj.id > pingLastId) pingLastId = obj.id;
+            if (realId && realId > pingLastId) pingLastId = realId;
             renderPingFeed();
           }
         }

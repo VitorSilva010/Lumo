@@ -90,7 +90,7 @@ async function playArrivalCinema() {
     return;
   }
 
-  ship.className = '';
+  ship.setAttribute('class', '');
   beam.className = '';
   cap.className = '';
   face.className = 'cine-face';

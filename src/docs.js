@@ -369,10 +369,11 @@ window.renderPocket = function () {
   if (!list) return;
 
   if (!pocketFiles.length) {
+    window.__bolsoLastLen = 0;
     list.innerHTML = `
       <div class="bolso-empty">
         <div class="bolso-empty-title">Bandeja limpa</div>
-        <div class="bolso-empty-sub">Converta imagens, resuma PDFs ou transcreva áudios. Exportações vão para <strong>Área de Trabalho\Lumo_Arquivos</strong>.</div>
+        <div class="bolso-empty-sub">Converta imagens, resuma PDFs ou transcreva áudios. Exportações vão para <strong>Área de Trabalho\\Lumo_Arquivos</strong>.</div>
       </div>`;
     return;
   }
