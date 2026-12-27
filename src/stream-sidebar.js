@@ -25,7 +25,7 @@
     await tokenReady;
     const headers = { 'Content-Type': 'application/json', 'X-Lumo-Client': 'lumo-desktop-v1' };
     if (sessionToken) headers.Authorization = 'Bearer ' + sessionToken;
-    return fetch(API + path, { method: 'POST', headers, body: JSON.stringify(body) });
+    return fetch(API + path, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
   }
 
   // Render chips de troca rápida de streaming
@@ -59,7 +59,7 @@
   document.getElementById('btn-rail-close')?.addEventListener('click', closeWin);
 
   if (invoke) {
-    invoke('toggle_stream_sidebar', { collapsed: null })
+    invoke('toggle_stream_sidebar', { collapsed: null, readOnly: true })
       .then((c) => document.body.classList.toggle('collapsed', Boolean(c)))
       .catch(() => {});
   }
@@ -70,25 +70,48 @@
   let lastChatId = 0;
   let lastSigId = 0;
   let pollTimer = 0;
+  let pollInFlight = false;
   let msgs = [];
   let micStream = null;
   let micEnabled = false;
   const peersMap = new Map();
 
   function esc(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function closePeerEntry(peerUid) {
+    const entry = peersMap.get(peerUid);
+    if (!entry) return;
+    try { entry.pc.close(); } catch (_) {}
+    document.getElementById('aud-' + peerUid)?.remove();
+    peersMap.delete(peerUid);
+  }
+
+  function clearAllPeers() {
+    for (const uid of Array.from(peersMap.keys())) closePeerEntry(uid);
   }
 
   function renderMsgs() {
     const feed = document.getElementById('sb-chat-feed');
     if (!feed) return;
-    if (!msgs.length) {
+    const visible = msgs.filter((m) => m && m.kind !== 'queue');
+    if (!visible.length) {
       feed.innerHTML = '<div class="sb-sys">Sala conectada! Mande um oi ou ligue o microfone.</div>';
       return;
     }
-    feed.innerHTML = msgs.slice(-60).map((m) =>
-      `<div class="sb-msg"><b style="color:${/^#[0-9a-fA-F]{6}$/.test(m.sender_color || '') ? m.sender_color : '#f6b974'}">${esc(m.sender_name || m.name || 'Lumo')}</b>${esc(m.body)}</div>`
-    ).join('');
+    feed.innerHTML = visible.slice(-60).map((m) => {
+      const col = /^#[0-9a-fA-F]{6}$/.test(m.sender_color || '') ? m.sender_color : '#f6b974';
+      let txt = String(m.body || '');
+      if (txt.startsWith('::stk:')) txt = '[Figurinha]';
+      else if (txt.startsWith('::img:')) txt = '[Imagem]';
+      return `<div class="sb-msg"><b style="color:${col}">${esc(m.sender_name || m.name || 'Lumo')}</b>${esc(txt)}</div>`;
+    }).join('');
     feed.scrollTop = feed.scrollHeight;
   }
 
@@ -106,7 +129,7 @@
   function getOrCreatePeer(peerUid) {
     if (peersMap.has(peerUid)) return peersMap.get(peerUid);
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    const entry = { pc };
+    const entry = { pc, pendingIce: [], senders: [] };
     peersMap.set(peerUid, entry);
 
     pc.onicecandidate = (ev) => {
@@ -125,26 +148,41 @@
       aud.srcObject = stream;
     };
     if (micStream) {
-      micStream.getAudioTracks().forEach((tr) => pc.addTrack(tr, micStream));
+      micStream.getAudioTracks().forEach((tr) => entry.senders.push(pc.addTrack(tr, micStream)));
     }
     return entry;
+  }
+
+  async function flushPendingIce(entry) {
+    if (!entry.pc.remoteDescription || !entry.pendingIce.length) return;
+    const queue = entry.pendingIce.splice(0);
+    for (const c of queue) {
+      try { await entry.pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+    }
   }
 
   async function handleSignal(sig) {
     if (!sig || !sig.from_uid || sig.from_uid === myUid) return;
     let payload = null;
     try { payload = JSON.parse(sig.payload); } catch (_) { return; }
-    const { pc } = getOrCreatePeer(sig.from_uid);
+    const entry = getOrCreatePeer(sig.from_uid);
+    const { pc } = entry;
     try {
       if (sig.kind === 'offer') {
         await pc.setRemoteDescription(new RTCSessionDescription(payload));
+        await flushPendingIce(entry);
         const ans = await pc.createAnswer();
         await pc.setLocalDescription(ans);
         await sendSignal(sig.from_uid, 'answer', ans);
       } else if (sig.kind === 'answer') {
         await pc.setRemoteDescription(new RTCSessionDescription(payload));
+        await flushPendingIce(entry);
       } else if (sig.kind === 'ice') {
-        await pc.addIceCandidate(new RTCIceCandidate(payload));
+        if (pc.remoteDescription) {
+          await pc.addIceCandidate(new RTCIceCandidate(payload));
+        } else if (entry.pendingIce.length < 40) {
+          entry.pendingIce.push(payload);
+        }
       }
     } catch (_) {}
   }
@@ -154,6 +192,11 @@
     const railBtn = document.getElementById('btn-rail-mic');
     if (micEnabled) {
       micEnabled = false;
+      for (const entry of peersMap.values()) {
+        for (const s of entry.senders.splice(0)) {
+          try { entry.pc.removeTrack(s); } catch (_) {}
+        }
+      }
       if (micStream) {
         micStream.getTracks().forEach((t) => t.stop());
         micStream = null;
@@ -167,8 +210,9 @@
       micEnabled = true;
       if (btn) { btn.textContent = '🎙 Mic: ON'; btn.classList.add('mic-on'); }
       railBtn?.classList.add('active');
-      for (const [peerUid, { pc }] of peersMap.entries()) {
-        micStream.getAudioTracks().forEach((tr) => pc.addTrack(tr, micStream));
+      for (const [peerUid, entry] of peersMap.entries()) {
+        const { pc } = entry;
+        micStream.getAudioTracks().forEach((tr) => entry.senders.push(pc.addTrack(tr, micStream)));
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         await sendSignal(peerUid, 'offer', offer);
@@ -181,10 +225,12 @@
   document.getElementById('btn-rail-mic')?.addEventListener('click', toggleMic);
 
   async function pollRoom() {
-    if (!roomCode || document.visibilityState !== 'visible') return;
+    if (!roomCode || pollInFlight || document.visibilityState !== 'visible') return;
+    const reqRoom = roomCode;
+    pollInFlight = true;
     try {
       const res = await apiFetch('/party/sync', {
-        code: roomCode,
+        code: reqRoom,
         uid: myUid,
         name: myName,
         color: myColor,
@@ -193,9 +239,14 @@
         since_chat: lastChatId,
         since_sig: lastSigId
       });
-      if (!res.ok) return;
+      if (!res.ok || reqRoom !== roomCode) return;
       const data = await res.json().catch(() => ({}));
+      if (reqRoom !== roomCode) return;
       const peerList = Array.isArray(data.peers) ? data.peers : [];
+      const activeUids = new Set(peerList.map((p) => p.uid).filter(Boolean));
+      for (const uid of Array.from(peersMap.keys())) {
+        if (!activeUids.has(uid)) closePeerEntry(uid);
+      }
       const info = document.getElementById('sb-peers-info');
       if (info) info.textContent = `${peerList.length || 1} na sala`;
 
@@ -222,9 +273,13 @@
           if (m.id && m.id > lastChatId) lastChatId = m.id;
           if (!msgs.some((x) => x.id && x.id === m.id)) msgs.push(m);
         });
+        if (msgs.length > 100) msgs = msgs.slice(-100);
         renderMsgs();
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      pollInFlight = false;
+    }
   }
 
   document.getElementById('sb-room-form')?.addEventListener('submit', (e) => {
@@ -232,6 +287,7 @@
     const inp = document.getElementById('sb-room-input');
     const code = (inp?.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length < 4) return;
+    clearAllPeers();
     roomCode = code;
     lastChatId = 0;
     lastSigId = 0;
@@ -241,6 +297,15 @@
     clearInterval(pollTimer);
     pollRoom();
     pollTimer = setInterval(pollRoom, 3500);
+  });
+
+  window.addEventListener('beforeunload', () => {
+    clearInterval(pollTimer);
+    clearAllPeers();
+    if (micStream) {
+      micStream.getTracks().forEach((t) => t.stop());
+      micStream = null;
+    }
   });
 
   async function sendText(body) {

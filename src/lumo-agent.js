@@ -41,7 +41,12 @@
   }
 
   function esc(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function fmtSize(bytes) {
@@ -143,9 +148,9 @@
   // --- Cards Reativos ---
   async function fetchWeatherQuick() {
     try {
-      const geo = await fetch('https://ipwho.is/?fields=city,latitude,longitude').then((r) => r.json());
+      const geo = await fetch('https://ipwho.is/?fields=city,latitude,longitude', { signal: AbortSignal.timeout(6000) }).then((r) => r.json());
       if (!geo || typeof geo.latitude !== 'number') return null;
-      const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${geo.latitude}&longitude=${geo.longitude}&current=temperature_2m,relative_humidity_2m`).then((r) => r.json());
+      const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${geo.latitude}&longitude=${geo.longitude}&current=temperature_2m,relative_humidity_2m`, { signal: AbortSignal.timeout(6000) }).then((r) => r.json());
       return {
         city: geo.city || 'Sua região',
         temp: Math.round(w?.current?.temperature_2m ?? 0),
@@ -181,6 +186,8 @@
       </div>
     `;
     appendCardToChat(card);
+    card.querySelector('[data-act="tasks"]').onclick = () => renderTasksCard();
+    card.querySelector('[data-act="sys"]').onclick = () => renderSystemCard();
 
     const [wx, statsRaw] = await Promise.all([
       fetchWeatherQuick(),
@@ -195,10 +202,10 @@
 
     const bodyEl = card.querySelector('.la-card-body');
     const summaryParts = [];
-    if (wx) summaryParts.push(`${wx.temp}°C em ${wx.city} (${wx.hum}% umidade)`);
-    summaryParts.push(openTasks.length ? `${openTasks.length} tarefa(s) pendente(s), começando por "${openTasks[0].text}"` : 'nenhuma tarefa pendente');
+    if (wx) summaryParts.push(`Agora faz ${wx.temp}°C em ${wx.city} (${wx.hum}% umidade)`);
+    summaryParts.push(openTasks.length ? `Você tem ${openTasks.length} tarefa(s) pendente(s), começando por "${openTasks[0].text}"` : 'Nenhuma tarefa pendente');
     if (stats) summaryParts.push(`PC com CPU em ${stats.cpu}% e ${stats.ram_used_gb}/${stats.ram_total_gb} GB de RAM`);
-    const speechLine = `${nm ? greet + ', ' + nm : greet}. Agora faz ${summaryParts.join('. ')}.`;
+    const speechLine = `${nm ? greet + ', ' + nm : greet}. ${summaryParts.join('. ')}.`;
 
     if (bodyEl) {
       bodyEl.innerHTML = `<strong>${esc(nm ? greet + ', ' + nm : greet)}!</strong> ${esc(summaryParts.join(' · '))}.`;
@@ -207,8 +214,6 @@
     card.querySelector('[data-act="speak"]').onclick = () => {
       if (typeof speakText === 'function') speakText(speechLine);
     };
-    card.querySelector('[data-act="tasks"]').onclick = () => renderTasksCard();
-    card.querySelector('[data-act="sys"]').onclick = () => renderSystemCard();
 
     if (speakNow && typeof speakText === 'function') speakText(speechLine);
   }
@@ -262,9 +267,9 @@
       card.innerHTML = `
         <div class="la-card-head"><span>⚡ Monitor do Sistema</span><span>Windows</span></div>
         <div class="la-metrics">
-          <div class="la-metric"><div class="la-metric-k">CPU</div><div class="la-metric-v">${s.cpu}%</div></div>
-          <div class="la-metric"><div class="la-metric-k">RAM</div><div class="la-metric-v">${s.ram_used_gb}/${s.ram_total_gb}G</div></div>
-          <div class="la-metric"><div class="la-metric-k">Disco C:</div><div class="la-metric-v">${s.disk_free_gb}G livres</div></div>
+          <div class="la-metric"><div class="la-metric-k">CPU</div><div class="la-metric-v">${esc(s.cpu)}%</div></div>
+          <div class="la-metric"><div class="la-metric-k">RAM</div><div class="la-metric-v">${esc(s.ram_used_gb)}/${esc(s.ram_total_gb)}G</div></div>
+          <div class="la-metric"><div class="la-metric-k">Disco C:</div><div class="la-metric-v">${esc(s.disk_free_gb)}G livres</div></div>
         </div>
         <div class="la-actions">
           <button type="button" class="la-btn" data-a="screenshot">📸 Tirar Print</button>
@@ -274,7 +279,9 @@
       card.querySelector('[data-a="screenshot"]').onclick = () => executeSafeAction('SCREENSHOT');
       card.querySelector('[data-a="downloads"]').onclick = () => renderFilesCard('downloads', '');
     } catch (err) {
-      card.querySelector('.la-card-body').textContent = String(err);
+      const bodyEl = card.querySelector('.la-card-body');
+      if (bodyEl) bodyEl.textContent = String(err);
+      else card.innerHTML = `<div class="la-card-head"><span>⚡ Monitor do Sistema</span><span>Erro</span></div><div class="la-card-body">${esc(String(err))}</div>`;
     }
   }
 
@@ -305,7 +312,8 @@
         b.onclick = () => renderConfirmCard('TRASH_FILE', b.dataset.trash, `Enviar "${b.dataset.fname}" para a Lixeira?`);
       });
     } catch (err) {
-      card.querySelector('.la-card-body').textContent = String(err);
+      const body = card.querySelector('.la-card-body');
+      if (body) body.textContent = String(err);
     }
   }
 
@@ -332,12 +340,14 @@
         if (kind === 'LOCK_SCREEN' && invoke) msg = await invoke('agent_pc_action', { action: 'lock_screen' });
         else if (kind === 'SLEEP_PC' && typeof schedulePcSleep === 'function') {
           const mins = Math.max(1, parseInt(arg || '30', 10) || 30);
-          schedulePcSleep(mins);
+          await schedulePcSleep(mins);
           msg = `Desligamento agendado em ${mins} min.`;
         } else if (kind === 'ORGANIZE_DOWNLOADS' && invoke) {
           msg = await invoke('agent_organize_downloads', { preview: false });
         } else if (kind === 'TRASH_FILE' && invoke) {
           msg = await invoke('agent_move_to_trash', { path: arg });
+        } else {
+          throw new Error('Ação indisponível neste ambiente.');
         }
         logAction(kind + ': ' + msg);
         card.classList.remove('danger');
@@ -352,13 +362,15 @@
 
   async function executeSafeAction(kind, arg = '') {
     if (!invoke) return null;
+    const cleanKind = String(kind || '').trim().toUpperCase();
+    const cleanArg = String(arg || '').trim();
     try {
-      if (kind === 'OPEN_APP') {
-        const res = await invoke('agent_launch_app', { target: arg });
-        logAction('Abriu aplicativo: ' + arg);
+      if (cleanKind === 'OPEN_APP') {
+        const res = await invoke('agent_launch_app', { target: cleanArg });
+        logAction('Abriu aplicativo: ' + cleanArg);
         return res;
       }
-      if (kind === 'STREAMING' && typeof openLumoStreaming === 'function') {
+      if (cleanKind === 'STREAMING' && typeof openLumoStreaming === 'function') {
         const map = {
           netflix: ['https://www.netflix.com', 'Netflix'],
           max: ['https://play.max.com', 'Max'],
@@ -369,31 +381,34 @@
           youtube: ['https://www.youtube.com', 'YouTube'],
           twitch: ['https://www.twitch.tv', 'Twitch']
         };
-        const hit = map[String(arg).trim().toLowerCase()];
+        const hit = map[cleanArg.toLowerCase()];
         if (hit) {
           await openLumoStreaming(hit[0], hit[1]);
           return `Abrindo ${hit[1]} no Lumo Video.`;
         }
       }
-      if (kind === 'MEDIA' && typeof sendMedia === 'function') {
-        sendMedia(arg || 'play_pause');
+      if (cleanKind === 'MEDIA' && typeof sendMedia === 'function') {
+        sendMedia(cleanArg || 'play_pause');
         return 'Controle de mídia enviado.';
       }
-      if (kind === 'VOLUME') {
-        const a = arg === 'down' ? 'volume_down' : arg === 'mute' ? 'volume_mute' : 'volume_up';
+      if (cleanKind === 'VOLUME') {
+        const vLow = cleanArg.toLowerCase();
+        const a = vLow === 'down' ? 'volume_down' : vLow === 'mute' ? 'volume_mute' : 'volume_up';
         return await invoke('agent_pc_action', { action: a });
       }
-      if (kind === 'SCREENSHOT') {
+      if (cleanKind === 'SCREENSHOT') {
         const saved = await invoke('agent_pc_action', { action: 'screenshot' });
         return `Print salvo em ${saved}`;
       }
-      if (kind === 'ADD_TASK' && arg.trim()) {
+      if (cleanKind === 'ADD_TASK' && cleanArg) {
         const inp = document.getElementById('new-task-input');
         if (inp) {
-          inp.value = arg.trim();
+          const before = getTasksSafe().length;
+          inp.value = cleanArg;
           const f = inp.closest('form');
           if (f) f.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-          return `Tarefa adicionada: "${arg.trim()}"`;
+          const after = getTasksSafe().length;
+          return after > before ? `Tarefa adicionada: "${cleanArg}"` : 'Não foi possível adicionar a tarefa (limite do plano atingido).';
         }
       }
     } catch (err) {
@@ -407,8 +422,19 @@
     enrichPrompt(finalPrompt, rawUserPrompt) {
       const mems = loadMemories();
       const tasks = getTasksSafe().filter((t) => !t.done).slice(0, 5).map((t) => t.text);
-      const memBlock = mems.length ? mems.map((m) => '- ' + m.text).join('\n') : '(nenhuma ainda)';
-      const taskBlock = tasks.length ? tasks.join('; ') : 'nenhuma';
+      const userPrompt = String(finalPrompt || '');
+      // Reserva orçamento para que ask_gemini (limite 8000 chars) nunca corte a pergunta do usuário
+      const memBudget = Math.max(400, Math.min(1800, 6200 - userPrompt.length));
+      const memLines = [];
+      let memUsed = 0;
+      for (const m of mems.slice().reverse()) {
+        const line = '- ' + m.text;
+        if (memUsed + line.length + 1 > memBudget) break;
+        memLines.unshift(line);
+        memUsed += line.length + 1;
+      }
+      const memBlock = memLines.length ? memLines.join('\n') : '(nenhuma ainda)';
+      const taskBlock = tasks.length ? tasks.join('; ').slice(0, 320) : 'nenhuma';
       const nowStr = new Date().toLocaleString('pt-BR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 
       const sys = [
@@ -429,15 +455,15 @@
         '[/LUMO_AGENT_PROTOCOL]'
       ].join('\n');
 
-      return sys + '\n\n' + finalPrompt;
+      return sys + '\n\n' + userPrompt;
     },
 
     async processReply(replyText, rawUserPrompt) {
       let clean = String(replyText || '');
       const actions = [];
-      const tagRx = /\[\[(CARD|ACTION|CONFIRM|REMEMBER):([^\]]+)\]\]/g;
+      const tagRx = /\[\[(CARD|ACTION|CONFIRM|REMEMBER):([^\]]+)\]\]/gi;
       clean = clean.replace(tagRx, (_, type, payload) => {
-        actions.push({ type, payload: payload.trim() });
+        actions.push({ type: String(type).toUpperCase(), payload: payload.trim() });
         return '';
       }).trim();
 
@@ -465,17 +491,18 @@
                 appendCardToChat(chip);
               }
             } else if (a.type === 'CARD') {
-              if (a.payload === 'BRIEFING') await renderBriefingCard(false);
-              else if (a.payload === 'TASKS') renderTasksCard();
-              else if (a.payload === 'SYSTEM') await renderSystemCard();
-              else if (a.payload.startsWith('FILES:')) {
+              const up = a.payload.toUpperCase();
+              if (up === 'BRIEFING') await renderBriefingCard(false);
+              else if (up === 'TASKS') renderTasksCard();
+              else if (up === 'SYSTEM') await renderSystemCard();
+              else if (up.startsWith('FILES:')) {
                 const [folder, q] = a.payload.slice(6).split('|');
-                await renderFilesCard(folder || 'downloads', q || '');
+                await renderFilesCard((folder || 'downloads').trim(), (q || '').trim());
               }
             } else if (a.type === 'ACTION') {
               const colon = a.payload.indexOf(':');
-              const k = colon === -1 ? a.payload : a.payload.slice(0, colon);
-              const v = colon === -1 ? '' : a.payload.slice(colon + 1);
+              const k = (colon === -1 ? a.payload : a.payload.slice(0, colon)).trim();
+              const v = (colon === -1 ? '' : a.payload.slice(colon + 1)).trim();
               const note = await executeSafeAction(k, v);
               if (note) {
                 const chip = document.createElement('div');
@@ -484,14 +511,15 @@
                 appendCardToChat(chip);
               }
             } else if (a.type === 'CONFIRM') {
-              if (a.payload === 'LOCK_SCREEN') {
+              const up = a.payload.toUpperCase();
+              if (up === 'LOCK_SCREEN') {
                 renderConfirmCard('LOCK_SCREEN', '', 'Deseja bloquear a tela do Windows agora?');
-              } else if (a.payload === 'ORGANIZE_DOWNLOADS') {
+              } else if (up === 'ORGANIZE_DOWNLOADS') {
                 let prev = 'Organizar os arquivos de Downloads em pastas por tipo?';
                 try { if (invoke) prev = await invoke('agent_organize_downloads', { preview: true }); } catch (_) {}
                 renderConfirmCard('ORGANIZE_DOWNLOADS', '', 'Organizar Downloads? ' + prev);
-              } else if (a.payload.startsWith('SLEEP_PC')) {
-                const mins = a.payload.split(':')[1] || '30';
+              } else if (up.startsWith('SLEEP_PC')) {
+                const mins = (a.payload.split(':')[1] || '30').trim();
                 renderConfirmCard('SLEEP_PC', mins, `Agendar desligamento do PC em ${mins} minutos?`);
               }
             }

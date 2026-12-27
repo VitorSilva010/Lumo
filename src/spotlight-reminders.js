@@ -200,7 +200,7 @@
     const norm = exprRaw.replace(/,/g, '.').replace(/×/g, '*').replace(/÷/g, '/').replace(/\^/g, '**');
     if (!norm || !/^[\d\s+\-*/().]+$/.test(norm)) return null;
     try {
-      const val = Function('"use strict"; return (' + norm + ')')();
+      const val = typeof window.lumoSafeEvalMath === 'function' ? window.lumoSafeEvalMath(norm) : NaN;
       if (typeof val !== 'number' || !Number.isFinite(val)) return null;
       const out = Number.isInteger(val) ? String(val) : fmtNum(val, 2);
       return {

@@ -652,50 +652,120 @@ function stopAmbient() {
 function toggleAmbient(mode) {
   if (!isPro) { playChirp(320, 240, 0.18); openView('config'); say('Sons ambiente são do Lumo Pro!', 2400, true); return; }
   if (activeAmbient === mode) { stopAmbient(); return; }
-  stopAmbient(); activeAmbient = mode;
-  document.getElementById('amb-' + mode).classList.add('active');
-  document.getElementById('tile-midia').classList.add('active-tile');
-  document.getElementById('mm-lofi-btn').classList.toggle('active', mode === 'lofi');
-  const label = mode === 'lofi' ? 'Lo-fi Zen (Offline)' : mode === 'rain' ? 'Som de Chuva' : 'Som de Foco';
-  document.getElementById('sub-midia').textContent = label;
-  document.getElementById('mini-media-title').textContent = label;
-  document.getElementById('mini-media-sub').textContent = 'Tocando ambiente';
-  syncPlayVisuals();
+  stopAmbient();
+  try {
+    activeAmbient = mode;
+    document.getElementById('amb-' + mode)?.classList.add('active');
+    document.getElementById('tile-midia')?.classList.add('active-tile');
+    document.getElementById('mm-lofi-btn')?.classList.toggle('active', mode === 'lofi');
+    const label = mode === 'lofi' ? 'Lo-fi Zen (Offline)' : mode === 'rain' ? 'Som de Chuva' : 'Som de Foco';
+    const subMidia = document.getElementById('sub-midia');
+    if (subMidia) subMidia.textContent = label;
+    const mmTitle = document.getElementById('mini-media-title');
+    if (mmTitle) mmTitle.textContent = label;
+    const mmSub = document.getElementById('mini-media-sub');
+    if (mmSub) mmSub.textContent = 'Tocando ambiente';
+    syncPlayVisuals();
 
-  const ctx = getAudioCtx();
-  ambientGain = ctx.createGain();
-  ambientGain.gain.value = ((document.getElementById('ambient-vol').value || 35) / 100) * 0.28;
-  ambientGain.connect(ctx.destination);
+    const ctx = getAudioCtx();
+    ambientGain = ctx.createGain();
+    const volEl = document.getElementById('ambient-vol');
+    ambientGain.gain.value = ((Number(volEl ? volEl.value : 35) || 35) / 100) * 0.28;
+    ambientGain.connect(ctx.destination);
 
-  if (mode === 'rain' || mode === 'brown') {
-    const bufferSize = ctx.sampleRate * 2;
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    let lastOut = 0;
-    for (let i = 0; i < bufferSize; i++) {
-      const white = Math.random() * 2 - 1;
-      lastOut = (lastOut + 0.02 * white) / 1.02;
-      data[i] = mode === 'brown' ? lastOut * 3.5 : white * 0.35;
+    if (mode === 'rain' || mode === 'brown') {
+      const bufferSize = ctx.sampleRate * 2;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.02 * white) / 1.02;
+        data[i] = mode === 'brown' ? lastOut * 3.5 : white * 0.35;
+      }
+      const noise = ctx.createBufferSource(); noise.buffer = buffer; noise.loop = true;
+      const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = mode === 'rain' ? 950 : 280;
+      noise.connect(filter); filter.connect(ambientGain); noise.start(); ambientNodes.push(noise);
+    } else if (mode === 'lofi') {
+      const chords = [[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,349.23]];
+      let step = 0;
+      const playChord = () => {
+        chords[step++ % chords.length].forEach((freq, idx) => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = 'triangle'; osc.frequency.value = freq;
+          const now = ctx.currentTime + idx * 0.04;
+          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.09, now + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+          osc.connect(g); g.connect(ambientGain); osc.start(now); osc.stop(now + 2.5);
+        });
+      };
+      playChord(); lofiTimer = setInterval(playChord, 2600);
     }
-    const noise = ctx.createBufferSource(); noise.buffer = buffer; noise.loop = true;
-    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = mode === 'rain' ? 950 : 280;
-    noise.connect(filter); filter.connect(ambientGain); noise.start(); ambientNodes.push(noise);
-  } else if (mode === 'lofi') {
-    const chords = [[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,349.23]];
-    let step = 0;
-    const playChord = () => {
-      chords[step++ % chords.length].forEach((freq, idx) => {
-        const osc = ctx.createOscillator(), g = ctx.createGain();
-        osc.type = 'triangle'; osc.frequency.value = freq;
-        const now = ctx.currentTime + idx * 0.04;
-        g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.09, now + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
-        osc.connect(g); g.connect(ambientGain); osc.start(now); osc.stop(now + 2.5);
-      });
-    };
-    playChord(); lofiTimer = setInterval(playChord, 2600);
+  } catch (_) {
+    stopAmbient();
   }
 }
 function updateAmbientVol(v) { if (ambientGain) ambientGain.gain.value = (v / 100) * 0.28; }
+
+// Avaliador aritmético puro (compatível com CSP estrita, sem eval/Function)
+function lumoSafeEvalMath(expr) {
+  const s = String(expr || '').replace(/\s+/g, '');
+  if (!s || s.length > 200 || !/^[\d+\-*/().%]+$/.test(s)) return NaN;
+  let i = 0;
+  function parseExpr() {
+    let val = parseTerm();
+    while (i < s.length && (s[i] === '+' || s[i] === '-')) {
+      const op = s[i++];
+      const rhs = parseTerm();
+      val = op === '+' ? val + rhs : val - rhs;
+    }
+    return val;
+  }
+  function parseTerm() {
+    let val = parsePow();
+    while (i < s.length && (s[i] === '*' || s[i] === '/' || s[i] === '%')) {
+      if (s[i] === '*' && s[i + 1] === '*') break;
+      const op = s[i++];
+      const rhs = parsePow();
+      if (op === '*') val *= rhs;
+      else if (op === '/') val = rhs === 0 ? NaN : val / rhs;
+      else val = rhs === 0 ? NaN : val % rhs;
+    }
+    return val;
+  }
+  function parsePow() {
+    const base = parseUnary();
+    if (s[i] === '*' && s[i + 1] === '*') {
+      i += 2;
+      return Math.pow(base, parsePow());
+    }
+    return base;
+  }
+  function parseUnary() {
+    if (s[i] === '+') { i++; return parseUnary(); }
+    if (s[i] === '-') { i++; return -parseUnary(); }
+    return parsePrimary();
+  }
+  function parsePrimary() {
+    if (s[i] === '(') {
+      i++;
+      const val = parseExpr();
+      if (s[i] !== ')') return NaN;
+      i++;
+      return val;
+    }
+    const start = i;
+    let dots = 0;
+    while (i < s.length && ((s[i] >= '0' && s[i] <= '9') || s[i] === '.')) {
+      if (s[i] === '.' && ++dots > 1) return NaN;
+      i++;
+    }
+    if (i === start) return NaN;
+    return Number(s.slice(start, i));
+  }
+  const res = parseExpr();
+  return i === s.length && Number.isFinite(res) ? res : NaN;
+}
+window.lumoSafeEvalMath = lumoSafeEvalMath;
 
 // === BARRA INTELIGENTE, KIT RÁPIDO, FOCO & BOLSO ===
 function fillCmd(prefix) { const inp = document.getElementById('quick-ai-input'); inp.value = prefix; inp.focus(); }
@@ -712,7 +782,7 @@ async function quickCommand(e) {
     const expr = raw.slice(1).trim().replace(/,/g, '.');
     if (/^[\d\s+\-*/().%]+$/.test(expr)) {
       try {
-        const res = Function('"use strict"; return (' + expr + ')')();
+        const res = lumoSafeEvalMath(expr);
         if (typeof res === 'number' && Number.isFinite(res)) {
           const out = Number.isInteger(res) ? String(res) : res.toFixed(2).replace('.', ',');
           if (invoke) await invoke('set_clipboard_text', { text: out });
@@ -1449,20 +1519,33 @@ window.addEventListener('keydown', e => {
 // Backup leva só preferências/dados do usuário: nunca credenciais nem plano/licença
 // (plano vem da conta/licença; importar backup de outra pessoa não pode conceder Pro).
 const BACKUP_SKIP_KEY = /token|auth|secret|password|session|cookie|credential|license|(^|_)key(_|$)/i;
-const BACKUP_SKIP_EXACT = new Set(['lumo_pro', 'lumo_is_pro', 'lumo_plan', 'lumo_license_tier', 'lumo_pro_clip_hist', 'lumo_clips']);
+const BACKUP_SKIP_EXACT = new Set(['lumo_pro', 'lumo_is_pro', 'lumo_plan', 'lumo_license_tier', 'lumo_pro_clip_hist', 'lumo_clips', 'lumo_wp_boot']);
 const isBackupKey = (k) => k.startsWith('lumo') && !BACKUP_SKIP_KEY.test(k) && !BACKUP_SKIP_EXACT.has(k);
+function sanitizeBackupValue(k, v) {
+  if (k === 'lumo_stream_cfg_v1') {
+    try {
+      const obj = JSON.parse(v);
+      if (obj && typeof obj === 'object') {
+        delete obj.pixKey;
+        return JSON.stringify(obj);
+      }
+    } catch (_) {}
+  }
+  return v;
+}
 function exportLumoBackup() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k && isBackupKey(k)) data[k] = localStorage.getItem(k);
+    if (k && isBackupKey(k)) data[k] = sanitizeBackupValue(k, localStorage.getItem(k));
   }
   const blob = new Blob([JSON.stringify({ app: 'lumo', version: 1, data }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = 'lumo-backup.json';
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
   if (typeof say === 'function') say('Backup exportado! Guarde o arquivo lumo-backup.json.', 3000, true);
 }
 async function importLumoBackup(file) {
@@ -1473,7 +1556,7 @@ async function importLumoBackup(file) {
     for (const [k, v] of Object.entries(parsed.data)) {
       if (!isBackupKey(k) || typeof v !== 'string' || v.length > 200000) continue;
       if (k === 'lumo_colors') { try { const arr = JSON.parse(v); if (!Array.isArray(arr) || !arr.every(x => typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x))) continue; } catch (_) { continue; } }
-      localStorage.setItem(k, v);
+      localStorage.setItem(k, sanitizeBackupValue(k, v));
     }
     if (typeof say === 'function') say('Backup importado! Reinicie o Lumo para aplicar tudo.', 3400, true);
   } catch (_) {

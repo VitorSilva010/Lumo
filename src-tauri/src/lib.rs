@@ -518,6 +518,15 @@ fn ensure_internal_window(window: &tauri::WebviewWindow) -> Result<(), String> {
     }
 }
 
+/// Webviews internas (inclui child webview lv-sidebar na janela multi-webview lumo_stream).
+fn ensure_internal_webview(webview: &tauri::Webview) -> Result<(), String> {
+    if matches!(webview.label(), "main" | "lv-sidebar" | "watch_party") {
+        Ok(())
+    } else {
+        Err("Comando permitido apenas nas janelas internas do Lumo.".to_string())
+    }
+}
+
 #[tauri::command]
 fn schedule_shutdown(window: tauri::WebviewWindow, minutes: u32) -> Result<String, String> {
     ensure_main_window(&window)?;
@@ -1054,13 +1063,21 @@ struct AgentFileItem {
 #[tauri::command]
 fn agent_launch_app(window: tauri::WebviewWindow, target: String) -> Result<String, String> {
     ensure_main_window(&window)?;
-    let raw = target.trim().to_lowercase();
+    let trimmed = target.trim();
+    let raw = trimmed.to_lowercase();
     if raw.is_empty() {
         return Err("Informe qual aplicativo abrir.".to_string());
     }
     if raw.starts_with("https://") || raw.starts_with("http://") {
-        open_url_os(target.trim())?;
-        return Ok(format!("Link aberto: {}", target.trim()));
+        let parsed = tauri::Url::parse(trimmed).map_err(|_| "URL inválida.".to_string())?;
+        if parsed.scheme() != "https" && parsed.scheme() != "http" {
+            return Err("URL inválida.".to_string());
+        }
+        if trimmed.chars().any(|c| c == '"' || c.is_control() || c == ' ') {
+            return Err("URL inválida.".to_string());
+        }
+        open_url_os(parsed.as_str())?;
+        return Ok(format!("Link aberto: {}", parsed.as_str()));
     }
 
     #[cfg(target_os = "windows")]
@@ -1078,8 +1095,6 @@ fn agent_launch_app(window: tauri::WebviewWindow, target: String) -> Result<Stri
             "desktop" | "area de trabalho" | "área de trabalho" => ("Área de Trabalho", format!("{}\\Desktop", profile)),
             "pictures" | "imagens" => ("Pasta Imagens", format!("{}\\Pictures", profile)),
             "settings" | "configuracoes" | "configurações" => ("Configurações do Windows", "ms-settings:".into()),
-            "cmd" | "terminal" => ("Prompt de Comando", "cmd.exe".into()),
-            "powershell" => ("PowerShell", "powershell.exe".into()),
             "chrome" | "google chrome" => ("Google Chrome", "chrome".into()),
             "edge" | "microsoft edge" => ("Microsoft Edge", "msedge".into()),
             "spotify" => ("Spotify", "spotify:".into()),
@@ -1089,7 +1104,7 @@ fn agent_launch_app(window: tauri::WebviewWindow, target: String) -> Result<Stri
             "whatsapp" => ("WhatsApp", "whatsapp:".into()),
             "paint" => ("Paint", "mspaint.exe".into()),
             "taskmgr" | "gerenciador de tarefas" => ("Gerenciador de Tarefas", "taskmgr.exe".into()),
-            _ => return Err(format!("Aplicativo '{}' não está na lista segura do agente.", target.trim())),
+            _ => return Err(format!("Aplicativo '{}' não está na lista segura do agente.", trimmed)),
         };
 
         std::process::Command::new("cmd")
@@ -1123,26 +1138,16 @@ fn agent_pc_action(window: tauri::WebviewWindow, action: String) -> Result<Strin
                 Ok("Tela bloqueada.".to_string())
             }
             "volume_up" | "volume_down" | "volume_mute" => {
-                let key_code = match action.trim().to_lowercase().as_str() {
-                    "volume_up" => 175,
-                    "volume_down" => 174,
-                    _ => 173,
+                let act = action.trim().to_lowercase();
+                let (media_act, repeats, label) = match act.as_str() {
+                    "volume_up" => ("vol_up", 4, "Volume aumentado."),
+                    "volume_down" => ("vol_down", 4, "Volume reduzido."),
+                    _ => ("mute", 1, "Mudo alternado."),
                 };
-                let repeats = if key_code == 173 { 1 } else { 4 };
-                let ps = format!(
-                    "$w=New-Object -ComObject WScript.Shell; 1..{} | ForEach-Object {{ $w.SendKeys([char]{}) }}",
-                    repeats, key_code
-                );
-                std::process::Command::new("powershell")
-                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps])
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .status()
-                    .map_err(|e| format!("Falha ao ajustar volume: {}", e))?;
-                Ok(match key_code {
-                    175 => "Volume aumentado.".to_string(),
-                    174 => "Volume reduzido.".to_string(),
-                    _ => "Mudo alternado.".to_string(),
-                })
+                for _ in 0..repeats {
+                    send_media_key(media_act);
+                }
+                Ok(label.to_string())
             }
             "screenshot" => {
                 let profile = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".to_string());
@@ -1477,30 +1482,41 @@ async fn open_lumo_stream_window(
 }
 
 #[tauri::command]
-fn navigate_lumo_stream(window: tauri::WebviewWindow, app: tauri::AppHandle, url: String, title: String) -> Result<(), String> {
-    ensure_internal_window(&window)?;
+fn navigate_lumo_stream(webview: tauri::Webview, app: tauri::AppHandle, url: String, title: String) -> Result<(), String> {
+    ensure_internal_webview(&webview)?;
     let trimmed = url.trim().to_string();
     if !trimmed.starts_with("https://") {
         return Err("Apenas links HTTPS são suportados.".to_string());
     }
     let parsed_url = tauri::Url::parse(&trimmed).map_err(|e| format!("URL inválida: {}", e))?;
-    match app.get_webview("lv-stage") {
-        Some(stage) => stage
+    if let Some(stage) = app.get_webview("lv-stage") {
+        stage
             .navigate(parsed_url)
-            .map_err(|e| format!("Falha ao navegar: {}", e))?,
-        None => return Err("Janela de streaming não está aberta.".to_string()),
-    }
-    if let Some(win) = app.get_window("lumo_stream") {
-        if !title.trim().is_empty() {
-            let _ = win.set_title(&format!("Lumo Video · {}", title.trim()));
+            .map_err(|e| format!("Falha ao navegar: {}", e))?;
+        if let Some(win) = app.get_window("lumo_stream") {
+            if !title.trim().is_empty() {
+                let _ = win.set_title(&format!("Lumo Video · {}", title.trim()));
+            }
         }
+    } else if let Some(single) = app.get_webview_window("lumo_stream_single") {
+        single
+            .navigate(parsed_url)
+            .map_err(|e| format!("Falha ao navegar: {}", e))?;
+        if !title.trim().is_empty() {
+            let _ = single.set_title(&format!("Lumo Video · {}", title.trim()));
+        }
+    } else {
+        return Err("Janela de streaming não está aberta.".to_string());
     }
     Ok(())
 }
 
 #[tauri::command]
-fn toggle_stream_sidebar(window: tauri::WebviewWindow, app: tauri::AppHandle, collapsed: Option<bool>) -> Result<bool, String> {
-    ensure_internal_window(&window)?;
+fn toggle_stream_sidebar(webview: tauri::Webview, app: tauri::AppHandle, collapsed: Option<bool>, read_only: Option<bool>) -> Result<bool, String> {
+    ensure_internal_webview(&webview)?;
+    if read_only.unwrap_or(false) {
+        return Ok(LUMO_STREAM_COLLAPSED.load(std::sync::atomic::Ordering::Relaxed));
+    }
     let next = match collapsed {
         Some(v) => {
             LUMO_STREAM_COLLAPSED.store(v, std::sync::atomic::Ordering::Relaxed);
@@ -1519,8 +1535,8 @@ fn toggle_stream_sidebar(window: tauri::WebviewWindow, app: tauri::AppHandle, co
 }
 
 #[tauri::command]
-fn close_lumo_stream_window(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
-    ensure_internal_window(&window)?;
+fn close_lumo_stream_window(webview: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
+    ensure_internal_webview(&webview)?;
     if let Some(win) = app.get_window("lumo_stream") {
         let _ = win.close();
     }
@@ -1550,8 +1566,8 @@ fn save_session_token(window: tauri::WebviewWindow, token: String) -> Result<(),
 }
 
 #[tauri::command]
-fn get_session_token(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
-    if !matches!(window.label(), "main" | "watch_party" | "lv-sidebar") {
+fn get_session_token(webview: tauri::Webview) -> Result<Option<String>, String> {
+    if !matches!(webview.label(), "main" | "watch_party" | "lv-sidebar") {
         return Err("Sessão indisponível nesta janela.".to_string());
     }
     let entry = Entry::new("com.lumo.assistant", "lumo_session_token")
@@ -2180,7 +2196,7 @@ pub fn run() {
         Err(_) => std::process::exit(0),
     };
 
-    let mut sys = System::new_all();
+    let mut sys = System::new();
     sys.refresh_memory();
     sys.refresh_cpu_usage();
 
