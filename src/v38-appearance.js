@@ -84,10 +84,46 @@
     // 5. Varre os cards restantes dentro de #view-config
     const cfgCards = Array.from(viewCfg.querySelectorAll(':scope > .card'));
     for (const card of cfgCards) {
-      if (card.id === 'v38-pos-card') continue;
+      if (card.id === 'v38-pos-card' || card.id === 'v38-skins-card') continue;
       const txt = (card.textContent || '').replace(/\s+/g, ' ').trim();
 
-      // Card "Skins do Lumo" (Reativo, Fones, Óculos, Gato...) -> Mascote
+      // Card combinado "FUNDO & FORMATO" que também contém "Posição na tela" e "Skins do Lumo"
+      if (/Fundo\s*&\s*Formato/i.test(txt) || card.querySelector('#opacity-slider')) {
+        // Extrai "Posição na tela" para #view-config
+        if (!document.getElementById('v38-pos-card')) {
+          const posGrid =
+            card.querySelector('#pos-grid, .pos-grid') ||
+            Array.from(card.children).find((el) => /Topo Esq/i.test(el.textContent || ''));
+          if (posGrid) {
+            const posCard = document.createElement('div');
+            posCard.className = 'card';
+            posCard.id = 'v38-pos-card';
+            posCard.innerHTML = '<div class="label-xs">Posição na Tela</div>';
+            const prev = posGrid.previousElementSibling;
+            if (prev && /Posição na tela/i.test(prev.textContent || '')) prev.remove();
+            posCard.appendChild(posGrid);
+            viewCfg.appendChild(posCard);
+          }
+        }
+        // Extrai "Skins do Lumo" (e #capsule-skins-section se montado nele) para Mascote
+        const skinGrid = card.querySelector('.skin-grid');
+        if (skinGrid && !document.getElementById('v38-skins-card')) {
+          const skinsCard = document.createElement('div');
+          skinsCard.className = 'card';
+          skinsCard.id = 'v38-skins-card';
+          skinsCard.innerHTML = '<div class="label-xs">Skins do Lumo</div>';
+          const prev = skinGrid.previousElementSibling;
+          if (prev && /Skins do Lumo/i.test(prev.textContent || '')) prev.remove();
+          skinsCard.appendChild(skinGrid);
+          const capSec = card.querySelector('#capsule-skins-section');
+          if (capSec) skinsCard.appendChild(capSec);
+          paneMascot.insertBefore(skinsCard, paneMascot.firstChild);
+        }
+        paneUi.appendChild(card);
+        continue;
+      }
+
+      // Card isolado "Skins do Lumo" -> Mascote
       if (/Skins do Lumo/i.test(txt) && /Reativo/i.test(txt)) {
         paneMascot.insertBefore(card, paneMascot.firstChild);
         continue;
@@ -103,28 +139,6 @@
       if (/Tema Luminoso/i.test(txt)) {
         paneUi.insertBefore(card, paneUi.firstChild);
         continue;
-      }
-
-      // Card "FUNDO & FORMATO DA INTERFACE" (separa "Posição na tela" de volta para Configurações!)
-      if (/Fundo\s*&\s*Formato/i.test(txt) || card.querySelector('#opacity-slider')) {
-        // Extrai "Posição na tela" e sua grade para um card próprio em #view-config
-        if (!document.getElementById('v38-pos-card')) {
-          const posGrid =
-            card.querySelector('#pos-grid, .pos-grid') ||
-            Array.from(card.children).find((el) => /Topo Esq/i.test(el.textContent || ''));
-          if (posGrid) {
-            const posCard = document.createElement('div');
-            posCard.className = 'card';
-            posCard.id = 'v38-pos-card';
-            posCard.innerHTML = '<div class="label-xs">Posição na Tela</div>';
-
-            const prev = posGrid.previousElementSibling;
-            if (prev && /Posição na tela/i.test(prev.textContent || '')) prev.remove();
-            posCard.appendChild(posGrid);
-            viewCfg.appendChild(posCard);
-          }
-        }
-        paneUi.appendChild(card);
       }
     }
 
@@ -176,8 +190,8 @@
   // Configurações por grupos: classifica cartões (inclusive injetados) e ordena com títulos
   const CFG_GROUPS = [
     ['conta', 'Conta e plano', /como devo te chamar|plano|conta lumo|licença|chave lumo/i],
-    ['voz', 'Personalidade e voz', /personalidade|voz|dicas de jogo e música em voz/i],
     ['comportamento', 'Comportamento', /bandeja|encolher ao clicar|iniciar com o windows|auto-esconder|posição na tela|montar o seu resumo/i],
+    ['voz', 'Personalidade e voz', /personalidade|voz|dicas de jogo e música em voz/i],
     ['ia', 'IA e integrações', /gemini|api|persona|steam|discord|twitch|stream/i],
     ['sistema', 'Atualizações e backup', /backup|suporte|atalhos|atualizar automaticamente|status da versão/i],
     ['outros', 'Outros', /./]

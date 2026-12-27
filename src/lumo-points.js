@@ -111,18 +111,25 @@
   function applyCosmetics() {
     const pill = document.getElementById('lumo-pill');
     if (!pill) return;
-    const st = load(); const owned = Object.values(st.equippedSlots).filter((id) => id && (pro() || st.owned.includes(id)));
-    ['skin-neon','skin-galaxia','skin-ouro','efeito-brilho'].forEach((id) => pill.classList.toggle(id, owned.includes(id)));
+    const st = load();
+    const equipped = Object.values(st.equippedSlots || {}).filter((id) => id && (pro() || st.owned.includes(id)));
+    ['skin-neon', 'skin-galaxia', 'skin-ouro', 'efeito-brilho'].forEach((id) => pill.classList.toggle(id, equipped.includes(id)));
+    const accGlyph = equipped.includes('acessorio-chapeu') ? '🎉' : (equipped.includes('acessorio-oculos') ? '🕶️' : '');
     let acc = document.getElementById('lumo-accessory');
-    if (!acc) {
-      acc = document.createElement('div');
-      acc.id = 'lumo-accessory';
-      acc.style.cssText = 'position:absolute;top:-14px;right:-6px;font-size:18px;pointer-events:none;z-index:5;';
-      pill.style.position = pill.style.position || 'relative';
-      pill.appendChild(acc);
+    if (accGlyph) {
+      if (!acc) {
+        acc = document.createElement('div');
+        acc.id = 'lumo-accessory';
+        acc.style.cssText = 'position:absolute;top:-14px;right:-6px;font-size:18px;pointer-events:none;z-index:5;';
+        pill.style.position = pill.style.position || 'relative';
+        pill.appendChild(acc);
+      }
+      acc.textContent = accGlyph;
+    } else if (acc) {
+      acc.remove();
     }
-    acc.textContent = owned.includes('acessorio-chapeu') ? '🎉' : (owned.includes('acessorio-oculos') ? '🕶️' : '');
   }
-  setTimeout(applyCosmetics, 1500);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyCosmetics);
+  else applyCosmetics();
   window.LumoPoints = { earn, earnTask, balance: () => load().balance, owned: () => load().owned, applyCosmetics };
 })();

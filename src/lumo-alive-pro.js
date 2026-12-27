@@ -214,16 +214,35 @@
   // === 4. COR DINÂMICA PELA CAPA DA MÚSICA (PRO) ===
   let savedThemeVars = null;
   let lastArtUrl = '';
+  let artLoadSeq = 0;
 
-  // V383_THEME_SYNC: se o usuário trocar a cor manualmente, atualiza a base e não reverte para a antiga
+  // V383_THEME_SYNC: se o usuário trocar a cor manualmente (preset ou seletor custom), atualiza a base e não reverte para a antiga
   document.addEventListener('click', (e) => {
     if (e.target.closest('.theme-dot, [data-theme]')) {
+      artLoadSeq++;
       savedThemeVars = null;
       lastArtUrl = '';
     }
   }, { passive: true });
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.type === 'color') {
+      artLoadSeq++;
+      savedThemeVars = null;
+      lastArtUrl = '';
+    }
+  }, { passive: true });
+  if (typeof window.resetInterfaceStyle === 'function') {
+    const _origResetAlive = window.resetInterfaceStyle;
+    window.resetInterfaceStyle = function () {
+      artLoadSeq++;
+      savedThemeVars = null;
+      lastArtUrl = '';
+      return _origResetAlive();
+    };
+  }
 
   function restoreThemeColor() {
+    artLoadSeq++;
     if (!savedThemeVars) return;
     const root = document.documentElement;
     root.style.setProperty('--accent', savedThemeVars.accent);
@@ -237,10 +256,12 @@
     if (!dynamicColorEnabled || !isPro() || !url) { restoreThemeColor(); return; }
     if (url === lastArtUrl) return;
     lastArtUrl = url;
+    const mySeq = ++artLoadSeq;
 
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      if (mySeq !== artLoadSeq || !dynamicColorEnabled || !musicJamming) return;
       try {
         const cv = document.createElement('canvas');
         cv.width = 16; cv.height = 16;

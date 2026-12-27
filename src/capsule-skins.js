@@ -63,11 +63,13 @@
     });
   }
 
-  function applyCapsuleSkin(id, announce = false) {
+  function applyCapsuleSkin(id, announce = false, persist = true) {
     const spec = CAPSULE_SKINS.find((s) => s.id === id) || CAPSULE_SKINS[0];
     if (spec.pro && !hasPro()) {
-      if (typeof say === 'function') say(`Skin "${spec.label}" é exclusiva do Lumo Pro`, 2600, true);
-      if (typeof playChirp === 'function') playChirp(420, 320, 0.12);
+      if (announce) {
+        if (typeof say === 'function') say(`Skin "${spec.label}" é exclusiva do Lumo Pro`, 2600, true);
+        if (typeof playChirp === 'function') playChirp(420, 320, 0.12);
+      }
       return;
     }
     const pill = document.getElementById('lumo-pill');
@@ -80,7 +82,9 @@
       pill?.classList.add('skin-' + spec.id);
     }
     currentCapsule = spec.id;
-    localStorage.setItem('lumo_capsule_skin', spec.id);
+    if (persist) {
+      try { localStorage.setItem('lumo_capsule_skin', spec.id); } catch (_) {}
+    }
     syncButtons();
     window.dispatchEvent(new CustomEvent('lumo-capsule-skin', { detail: spec.id }));
     if (announce) {
@@ -89,16 +93,20 @@
     }
   }
 
-  function applyEyeStyle(id, announce = false) {
+  function applyEyeStyle(id, announce = false, persist = true) {
     const spec = EYE_STYLES.find((s) => s.id === id);
     if (!spec) return;
     if (spec.pro && !hasPro()) {
-      if (typeof say === 'function') say(`Olhos "${spec.label}" são exclusivos do Lumo Pro`, 2600, true);
-      if (typeof playChirp === 'function') playChirp(420, 320, 0.12);
+      if (announce) {
+        if (typeof say === 'function') say(`Olhos "${spec.label}" são exclusivos do Lumo Pro`, 2600, true);
+        if (typeof playChirp === 'function') playChirp(420, 320, 0.12);
+      }
       return;
     }
     currentEyes = spec.id;
-    localStorage.setItem('lumo_eyestyle', spec.id);
+    if (persist) {
+      try { localStorage.setItem('lumo_eyestyle', spec.id); } catch (_) {}
+    }
     window.dispatchEvent(new CustomEvent('lumo-eyestyle', { detail: spec.id }));
     if (typeof restoreIdleExpression === 'function') restoreIdleExpression();
     else {
@@ -159,21 +167,29 @@
   }
 
   window.LumoCapsuleSkins = {
-    setCapsule: (id) => applyCapsuleSkin(id, true),
-    setEyes: (id) => applyEyeStyle(id, true),
+    setCapsule: (id) => applyCapsuleSkin(id, true, true),
+    setEyes: (id) => applyEyeStyle(id, true, true),
     getCapsule: () => currentCapsule,
     getEyes: () => currentEyes,
     capsuleSkins: CAPSULE_SKINS.map(({ id, label, pro }) => ({ id, label, pro })),
     eyeStyles: EYE_STYLES.map(({ id, label, pro }) => ({ id, label, pro }))
   };
 
-  if (CAPSULE_SKINS.find((s) => s.id === currentCapsule)?.pro && !hasPro()) currentCapsule = 'default';
-  if (EYE_STYLES.find((e) => e.id === currentEyes)?.pro && !hasPro()) {
-    currentEyes = 'classic';
-    localStorage.setItem('lumo_eyestyle', 'classic');
+  const bootCapsule = (CAPSULE_SKINS.find((s) => s.id === currentCapsule)?.pro && !hasPro()) ? 'default' : currentCapsule;
+  const bootEyes = (EYE_STYLES.find((e) => e.id === currentEyes)?.pro && !hasPro()) ? 'classic' : currentEyes;
+  applyCapsuleSkin(bootCapsule, false, false);
+  applyEyeStyle(bootEyes, false, false);
+
+  const planBadge = document.getElementById('plan-status-badge');
+  if (planBadge) {
+    new MutationObserver(() => {
+      if (!hasPro()) return;
+      const savedCap = localStorage.getItem('lumo_capsule_skin');
+      if (savedCap && savedCap !== currentCapsule) applyCapsuleSkin(savedCap, false, false);
+      const savedEyes = localStorage.getItem('lumo_eyestyle');
+      if (savedEyes && savedEyes !== currentEyes) applyEyeStyle(savedEyes, false, false);
+    }).observe(planBadge, { childList: true, characterData: true, subtree: true });
   }
-  applyCapsuleSkin(currentCapsule, false);
-  applyEyeStyle(currentEyes, false);
   mountUI();
   setTimeout(mountUI, 400);
 })();

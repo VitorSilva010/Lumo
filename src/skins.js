@@ -49,22 +49,26 @@
     face.insertAdjacentHTML('afterbegin', svgWrap);
   }
 
-  let currentSkin = localStorage.getItem('lumo_skin') || 'reactive';
-  if (!VALID_SKINS.includes(currentSkin)) currentSkin = 'reactive';
-  if (PRO_SKINS.has(currentSkin) && !userHasPro()) currentSkin = 'reactive';
+  const savedSkinPref = localStorage.getItem('lumo_skin') || 'reactive';
+  let currentSkin = VALID_SKINS.includes(savedSkinPref) ? savedSkinPref : 'reactive';
+  const bootSkin = (PRO_SKINS.has(currentSkin) && !userHasPro()) ? 'reactive' : currentSkin;
 
-  function applySkin(skinId, feedback = false) {
+  function applySkin(skinId, feedback = false, persist = true) {
     const next = VALID_SKINS.includes(skinId) ? skinId : 'reactive';
     if (PRO_SKINS.has(next) && !userHasPro()) {
-      if (typeof playChirp === 'function') playChirp(320, 240, 0.18);
-      if (typeof say === 'function') say(`${SKIN_LABELS[next]} é uma skin do Lumo Pro!`, 2600, true);
-      const licCard = document.getElementById('plan-status-badge')?.closest('.card');
-      if (licCard) licCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (feedback) {
+        if (typeof playChirp === 'function') playChirp(320, 240, 0.18);
+        if (typeof say === 'function') say(`${SKIN_LABELS[next]} é uma skin do Lumo Pro!`, 2600, true);
+        const licCard = document.getElementById('plan-status-badge')?.closest('.card');
+        if (licCard) licCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
 
     currentSkin = next;
-    localStorage.setItem('lumo_skin', currentSkin);
+    if (persist) {
+      try { localStorage.setItem('lumo_skin', currentSkin); } catch (_) {}
+    }
 
     document.body.classList.remove(
       'skin-fixed', 'skin-headphones', 'skin-glasses',
@@ -94,16 +98,22 @@
   if (typeof window.resetInterfaceStyle === 'function') {
     const _origReset = window.resetInterfaceStyle;
     window.resetInterfaceStyle = function () {
-      applySkin('reactive', false);
+      applySkin('reactive', false, true);
       return _origReset();
     };
   }
   const planBadge = document.getElementById('plan-status-badge');
   if (planBadge) {
-    new MutationObserver(syncProBodyClass).observe(planBadge, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(() => {
+      syncProBodyClass();
+      const stored = localStorage.getItem('lumo_skin');
+      if (stored && VALID_SKINS.includes(stored) && stored !== currentSkin && (!PRO_SKINS.has(stored) || userHasPro())) {
+        applySkin(stored, false, false);
+      }
+    }).observe(planBadge, { childList: true, characterData: true, subtree: true });
   }
 
   syncProBodyClass();
-  applySkin(currentSkin, false);
+  applySkin(bootSkin, false, false);
   window.applySkin = applySkin;
 })();
