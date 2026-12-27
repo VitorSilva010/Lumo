@@ -115,16 +115,21 @@
     }
   }
 
-  // Modo Soneca automático após 3 min de inatividade
+  // Soneca automática do Pro (expr-sleepy + Z/z) após 3 min de inatividade.
+  // Guardas evitam duplicar a expressão idle do app.js (face.sleepy/bored/music):
+  // só entra se o rosto estiver livre, painel fechado e sem Jam tocando.
   sleepyTimer = setInterval(() => {
-    if (window.lumoEcoMode || musicJamming) return;
+    if (window.lumoEcoMode || musicJamming || document.hidden) return;
     const expanded = typeof isExpanded !== 'undefined' && isExpanded;
-    if (!expanded && activeExpr === 'normal' && (Date.now() - lastActivityAt) > 180000) {
+    const faceBusy = ['sleepy', 'bored', 'music', 'thinking', 'dizzy', 'happy', 'love']
+      .some((c) => face.classList.contains(c));
+    if (!expanded && !faceBusy && activeExpr === 'normal' && (Date.now() - lastActivityAt) > 180000) {
       setAliveExpression('sleepy', 0);
     }
   }, 15000);
 
-  // Detector leve de sacudida ("dizzy") restrito à cápsula (olhos já são rastreados nativamente no app.js)
+  // Detector leve de sacudida ("dizzy") restrito à cápsula. Se o app.js já
+  // pôs o rosto em dizzy pelo cursor global, não duplica escala nem fala.
   let shakeScore = 0, lastMx = 0, lastDxSign = 0, lastMoveTime = 0;
   pill.addEventListener('pointermove', (e) => {
     markUserActive();
@@ -134,7 +139,7 @@
     if (sign && sign !== lastDxSign && (now - lastMoveTime) < 220) {
       shakeScore++;
       lastDxSign = sign;
-      if (shakeScore >= 5 && activeExpr !== 'dizzy') {
+      if (shakeScore >= 5 && activeExpr !== 'dizzy' && !face.classList.contains('dizzy')) {
         shakeScore = 0;
         setAliveExpression('dizzy', 2300);
         if (typeof say === 'function') say('Opa! Calma aí que fiquei tonto!', 2200, true);
@@ -145,6 +150,8 @@
     lastMx = e.clientX;
     lastMoveTime = now;
   }, { passive: true });
+
+  pill.addEventListener('pointerdown', markUserActive, { passive: true });
   window.addEventListener('keydown', markUserActive, { passive: true });
   window.addEventListener('pointerdown', markUserActive, { passive: true });
 
@@ -214,16 +221,35 @@
   // === 4. COR DINÂMICA PELA CAPA DA MÚSICA (PRO) ===
   let savedThemeVars = null;
   let lastArtUrl = '';
+  let artLoadSeq = 0;
 
-  // V383_THEME_SYNC: se o usuário trocar a cor manualmente, atualiza a base e não reverte para a antiga
+  // V383_THEME_SYNC: se o usuário trocar a cor manualmente (preset ou seletor custom), atualiza a base e não reverte para a antiga
   document.addEventListener('click', (e) => {
     if (e.target.closest('.theme-dot, [data-theme]')) {
+      artLoadSeq++;
       savedThemeVars = null;
       lastArtUrl = '';
     }
   }, { passive: true });
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.type === 'color') {
+      artLoadSeq++;
+      savedThemeVars = null;
+      lastArtUrl = '';
+    }
+  }, { passive: true });
+  if (typeof window.resetInterfaceStyle === 'function') {
+    const _origResetAlive = window.resetInterfaceStyle;
+    window.resetInterfaceStyle = function () {
+      artLoadSeq++;
+      savedThemeVars = null;
+      lastArtUrl = '';
+      return _origResetAlive();
+    };
+  }
 
   function restoreThemeColor() {
+    artLoadSeq++;
     if (!savedThemeVars) return;
     const root = document.documentElement;
     root.style.setProperty('--accent', savedThemeVars.accent);
@@ -237,10 +263,12 @@
     if (!dynamicColorEnabled || !isPro() || !url) { restoreThemeColor(); return; }
     if (url === lastArtUrl) return;
     lastArtUrl = url;
+    const mySeq = ++artLoadSeq;
 
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      if (mySeq !== artLoadSeq || !dynamicColorEnabled || !musicJamming) return;
       try {
         const cv = document.createElement('canvas');
         cv.width = 16; cv.height = 16;
@@ -381,6 +409,21 @@
     }
   } catch (_) {}
 
+  // Segredo provável nunca entra nem fica no histórico (lote local 2026-12-26):
+  // prefixos de chave, Bearer/Basic, senha:/token:/api_key=, cartão e token
+  // aleatório longo misto. Texto comum e link continuam entrando.
+  function looksLikeSecret(text) {
+    if (/^(sk-|sk_|ghp_|gho_|github_pat_|xox[baprs]-|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,})/.test(text)) return true;
+    if (/^(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}$/i.test(text)) return true;
+    if (/^(senha|password|passwd|pwd|token|secret|api[_ -]?key|chave)\s*[:=]/i.test(text)) return true;
+    if (/^\d{4}([ -]?\d{4}){3}$/.test(text)) return true; // cartão
+    if (/^[A-Za-z0-9+/=_-]{32,}$/.test(text) && /[a-z]/.test(text) && /[A-Z]/.test(text) && /\d/.test(text)) return true;
+    return false;
+  }
+  // Purga o que já estava salvo ou veio da migração do histórico antigo.
+  const clipCountBeforePurge = clipHistory.length;
+  clipHistory = clipHistory.filter((x) => x && typeof x.text === 'string' && !looksLikeSecret(x.text.trim()));
+
   function saveClipHistory() {
     const pinned = clipHistory.filter((x) => x.pinned);
     const rest = clipHistory.filter((x) => !x.pinned).slice(0, Math.max(0, 40 - pinned.length));
@@ -391,6 +434,7 @@
   function pushClipText(raw) {
     const text = String(raw || '').trim();
     if (!text || text.length < 2 || text.length > 4000) return;
+    if (looksLikeSecret(text)) return;
     if (clipHistory[0] && clipHistory[0].text === text) return;
     const existing = clipHistory.find((x) => x.text === text);
     if (existing) {
@@ -413,7 +457,10 @@
     }
     if (txt) pushClipText(txt);
   }
-  setInterval(pollClipboardOnce, 2200);
+  if (clipHistory.length !== clipCountBeforePurge) saveClipHistory();
+  window.addEventListener('lumo-clipboard-seen', (ev) => {
+    if (isPro() && ev?.detail) pushClipText(ev.detail);
+  });
   document.addEventListener('copy', () => setTimeout(pollClipboardOnce, 180));
 
   function esc(s) {

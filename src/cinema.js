@@ -59,7 +59,11 @@ function queueCine(fn, ms) {
 async function replayArrivalCinema() {
   if (typeof isExpanded !== 'undefined' && isExpanded) {
     await togglePanel(false);
-    setTimeout(() => playArrivalCinema(), 220);
+    const waitClose = () => {
+      if (typeof isClosing !== 'undefined' && isClosing) setTimeout(waitClose, 40);
+      else playArrivalCinema();
+    };
+    setTimeout(waitClose, 185);
   } else {
     playArrivalCinema();
   }
@@ -90,7 +94,7 @@ async function playArrivalCinema() {
     return;
   }
 
-  ship.className = '';
+  ship.setAttribute('class', '');
   beam.className = '';
   cap.className = '';
   face.className = 'cine-face';

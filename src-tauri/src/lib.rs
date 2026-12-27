@@ -436,16 +436,22 @@ fn save_file_bytes(window: tauri::WebviewWindow, filename: String, bytes: Vec<u8
         .chars()
         .map(|c| match c {
             '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            c if c.is_control() => '_',
             _ => c,
         })
+        .take(140)
         .collect();
 
-    let base = std::env::var("USERPROFILE")
-        .or_else(|_| std::env::var("HOME"))
-        .unwrap_or_else(|_| ".".to_string());
-
-    let mut dir = PathBuf::from(base);
-    dir.push("Desktop");
+    let mut dir = window
+        .app_handle()
+        .path()
+        .desktop_dir()
+        .unwrap_or_else(|_| {
+            let base = std::env::var("USERPROFILE")
+                .or_else(|_| std::env::var("HOME"))
+                .unwrap_or_else(|_| ".".to_string());
+            PathBuf::from(base).join("Desktop")
+        });
     dir.push("Lumo_Arquivos");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
@@ -453,24 +459,39 @@ fn save_file_bytes(window: tauri::WebviewWindow, filename: String, bytes: Vec<u8
     let base_name = if stem.is_empty() || stem == "." || stem == ".." { "arquivo_lumo.bin".to_string() } else { stem };
     let lower = base_name.to_ascii_lowercase();
     let ext = lower.rsplit('.').next().unwrap_or("");
-    if matches!(ext, "exe" | "bat" | "cmd" | "ps1" | "lnk" | "msi" | "com" | "scr" | "vbs" | "js" | "jar" | "dll" | "hta" | "reg" | "url" | "wsf" | "msc" | "cpl" | "inf" | "pif" | "gadget") {
+    if matches!(
+        ext,
+        "exe" | "bat" | "cmd" | "ps1" | "ps2" | "psm1" | "psd1" | "lnk" | "msi" | "msix" | "appx"
+            | "com" | "scr" | "vbs" | "vbe" | "js" | "jse" | "jar" | "dll" | "hta" | "reg" | "url"
+            | "wsf" | "wsh" | "sct" | "chm" | "msc" | "cpl" | "inf" | "pif" | "gadget" | "iso" | "img" | "vhd" | "vhdx"
+    ) {
         return Err("Tipo de arquivo não permitido.".to_string());
     }
     let stem_only = lower.split('.').next().unwrap_or("");
     if matches!(stem_only, "con" | "prn" | "aux" | "nul" | "com1" | "com2" | "com3" | "com4" | "com5" | "com6" | "com7" | "com8" | "com9" | "lpt1" | "lpt2" | "lpt3" | "lpt4" | "lpt5" | "lpt6" | "lpt7" | "lpt8" | "lpt9") {
         return Err("Nome de arquivo reservado do Windows.".to_string());
     }
-    let mut target = dir.clone();
-    target.push(&base_name);
+    let mut target = dir.join(&base_name);
     if target.exists() {
         let (name, extension) = match base_name.rsplit_once('.') {
             Some((n, e)) if !n.is_empty() => (n.to_string(), format!(".{}", e)),
             _ => (base_name.clone(), String::new()),
         };
+        let mut found = None;
         for i in 1..1000 {
             let candidate = dir.join(format!("{} ({}){}", name, i, extension));
-            if !candidate.exists() { target = candidate; break; }
+            if !candidate.exists() {
+                found = Some(candidate);
+                break;
+            }
         }
+        target = found.unwrap_or_else(|| {
+            let ts = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(1000);
+            dir.join(format!("{} ({}){}", name, ts, extension))
+        });
     }
     fs::write(&target, bytes).map_err(|e| e.to_string())?;
     Ok(target.to_string_lossy().to_string())
@@ -512,6 +533,15 @@ fn ensure_main_window(window: &tauri::WebviewWindow) -> Result<(), String> {
 /// Janelas internas do Lumo (nunca as webviews externas lv-stage/youtube_login).
 fn ensure_internal_window(window: &tauri::WebviewWindow) -> Result<(), String> {
     if matches!(window.label(), "main" | "lv-sidebar" | "watch_party") {
+        Ok(())
+    } else {
+        Err("Comando permitido apenas nas janelas internas do Lumo.".to_string())
+    }
+}
+
+/// Webviews internas (inclui child webview lv-sidebar na janela multi-webview lumo_stream).
+fn ensure_internal_webview(webview: &tauri::Webview) -> Result<(), String> {
+    if matches!(webview.label(), "main" | "lv-sidebar" | "watch_party") {
         Ok(())
     } else {
         Err("Comando permitido apenas nas janelas internas do Lumo.".to_string())
@@ -1054,13 +1084,21 @@ struct AgentFileItem {
 #[tauri::command]
 fn agent_launch_app(window: tauri::WebviewWindow, target: String) -> Result<String, String> {
     ensure_main_window(&window)?;
-    let raw = target.trim().to_lowercase();
+    let trimmed = target.trim();
+    let raw = trimmed.to_lowercase();
     if raw.is_empty() {
         return Err("Informe qual aplicativo abrir.".to_string());
     }
     if raw.starts_with("https://") || raw.starts_with("http://") {
-        open_url_os(target.trim())?;
-        return Ok(format!("Link aberto: {}", target.trim()));
+        let parsed = tauri::Url::parse(trimmed).map_err(|_| "URL inválida.".to_string())?;
+        if parsed.scheme() != "https" && parsed.scheme() != "http" {
+            return Err("URL inválida.".to_string());
+        }
+        if trimmed.chars().any(|c| c == '"' || c.is_control() || c == ' ') {
+            return Err("URL inválida.".to_string());
+        }
+        open_url_os(parsed.as_str())?;
+        return Ok(format!("Link aberto: {}", parsed.as_str()));
     }
 
     #[cfg(target_os = "windows")]
@@ -1078,8 +1116,6 @@ fn agent_launch_app(window: tauri::WebviewWindow, target: String) -> Result<Stri
             "desktop" | "area de trabalho" | "área de trabalho" => ("Área de Trabalho", format!("{}\\Desktop", profile)),
             "pictures" | "imagens" => ("Pasta Imagens", format!("{}\\Pictures", profile)),
             "settings" | "configuracoes" | "configurações" => ("Configurações do Windows", "ms-settings:".into()),
-            "cmd" | "terminal" => ("Prompt de Comando", "cmd.exe".into()),
-            "powershell" => ("PowerShell", "powershell.exe".into()),
             "chrome" | "google chrome" => ("Google Chrome", "chrome".into()),
             "edge" | "microsoft edge" => ("Microsoft Edge", "msedge".into()),
             "spotify" => ("Spotify", "spotify:".into()),
@@ -1089,7 +1125,7 @@ fn agent_launch_app(window: tauri::WebviewWindow, target: String) -> Result<Stri
             "whatsapp" => ("WhatsApp", "whatsapp:".into()),
             "paint" => ("Paint", "mspaint.exe".into()),
             "taskmgr" | "gerenciador de tarefas" => ("Gerenciador de Tarefas", "taskmgr.exe".into()),
-            _ => return Err(format!("Aplicativo '{}' não está na lista segura do agente.", target.trim())),
+            _ => return Err(format!("Aplicativo '{}' não está na lista segura do agente.", trimmed)),
         };
 
         std::process::Command::new("cmd")
@@ -1106,14 +1142,64 @@ fn agent_launch_app(window: tauri::WebviewWindow, target: String) -> Result<Stri
 }
 
 #[tauri::command]
-fn agent_pc_action(window: tauri::WebviewWindow, action: String) -> Result<String, String> {
+fn agent_pc_action(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    action: String,
+) -> Result<String, String> {
     ensure_main_window(&window)?;
+    let act_norm = action.trim().to_lowercase();
+    if act_norm == "system_stats" {
+        let (cpu, used_gb, tot_gb) = if let Ok(mut cache) = state.telemetry.lock() {
+            cache.sys.refresh_memory();
+            cache.sys.refresh_cpu_usage();
+            let used_mb = cache.sys.used_memory() / 1024 / 1024;
+            let tot_mb = cache.sys.total_memory() / 1024 / 1024;
+            let cpu_p = cache.sys.global_cpu_usage().round().clamp(0.0, 100.0) as u8;
+            cache.used_ram_mb = used_mb;
+            cache.total_ram_mb = tot_mb;
+            cache.cpu_percent = cpu_p;
+            cache.last_refresh = Instant::now();
+            (
+                cpu_p,
+                (used_mb as f64 / 1024.0 * 10.0).round() / 10.0,
+                (tot_mb as f64 / 1024.0 * 10.0).round() / 10.0,
+            )
+        } else {
+            (0, 0.0, 0.0)
+        };
+        let disks = sysinfo::Disks::new_with_refreshed_list();
+        let primary = disks
+            .list()
+            .iter()
+            .find(|d| {
+                let mp = d.mount_point().to_string_lossy().to_ascii_lowercase();
+                mp == "c:\\" || mp == "c:/" || mp == "/"
+            })
+            .or_else(|| disks.list().first());
+        let (free_disk_gb, tot_disk_gb) = match primary {
+            Some(d) => (
+                (d.available_space() as f64 / 1_073_741_824.0 * 10.0).round() / 10.0,
+                (d.total_space() as f64 / 1_073_741_824.0 * 10.0).round() / 10.0,
+            ),
+            None => (0.0, 0.0),
+        };
+        return Ok(serde_json::json!({
+            "cpu": cpu,
+            "ram_used_gb": used_gb,
+            "ram_total_gb": tot_gb,
+            "disk_free_gb": free_disk_gb,
+            "disk_total_gb": tot_disk_gb,
+        })
+        .to_string());
+    }
+
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-        match action.trim().to_lowercase().as_str() {
+        match act_norm.as_str() {
             "lock_screen" => {
                 std::process::Command::new("rundll32.exe")
                     .args(["user32.dll,LockWorkStation"])
@@ -1123,30 +1209,26 @@ fn agent_pc_action(window: tauri::WebviewWindow, action: String) -> Result<Strin
                 Ok("Tela bloqueada.".to_string())
             }
             "volume_up" | "volume_down" | "volume_mute" => {
-                let key_code = match action.trim().to_lowercase().as_str() {
-                    "volume_up" => 175,
-                    "volume_down" => 174,
-                    _ => 173,
+                let (media_act, repeats, label) = match act_norm.as_str() {
+                    "volume_up" => ("vol_up", 4, "Volume aumentado."),
+                    "volume_down" => ("vol_down", 4, "Volume reduzido."),
+                    _ => ("mute", 1, "Mudo alternado."),
                 };
-                let repeats = if key_code == 173 { 1 } else { 4 };
-                let ps = format!(
-                    "$w=New-Object -ComObject WScript.Shell; 1..{} | ForEach-Object {{ $w.SendKeys([char]{}) }}",
-                    repeats, key_code
-                );
-                std::process::Command::new("powershell")
-                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps])
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .status()
-                    .map_err(|e| format!("Falha ao ajustar volume: {}", e))?;
-                Ok(match key_code {
-                    175 => "Volume aumentado.".to_string(),
-                    174 => "Volume reduzido.".to_string(),
-                    _ => "Mudo alternado.".to_string(),
-                })
+                for _ in 0..repeats {
+                    send_media_key(media_act);
+                }
+                Ok(label.to_string())
             }
             "screenshot" => {
-                let profile = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".to_string());
-                let dir = std::path::PathBuf::from(&profile).join("Pictures").join("Lumo-Prints");
+                let pics = window
+                    .app_handle()
+                    .path()
+                    .picture_dir()
+                    .unwrap_or_else(|_| {
+                        let profile = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".to_string());
+                        std::path::PathBuf::from(&profile).join("Pictures")
+                    });
+                let dir = pics.join("Lumo-Prints");
                 let _ = std::fs::create_dir_all(&dir);
                 let ts = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -1169,20 +1251,6 @@ fn agent_pc_action(window: tauri::WebviewWindow, action: String) -> Result<Strin
                     Err("Não foi possível salvar a captura de tela.".to_string())
                 }
             }
-            "system_stats" => {
-                let ps = "$os=Get-CimInstance Win32_OperatingSystem;                     $cpu=(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average;                     $disk=Get-CimInstance Win32_LogicalDisk -Filter \"DeviceID='C:'\";                     $totRam=[math]::Round($os.TotalVisibleMemorySize/1MB,1);                     $freeRam=[math]::Round($os.FreePhysicalMemory/1MB,1);                     $usedRam=[math]::Round($totRam-$freeRam,1);                     $freeDisk=[math]::Round($disk.FreeSpace/1GB,1);                     $totDisk=[math]::Round($disk.Size/1GB,1);                     @{cpu=[int]$cpu;ram_used_gb=$usedRam;ram_total_gb=$totRam;disk_free_gb=$freeDisk;disk_total_gb=$totDisk} | ConvertTo-Json -Compress";
-                let out = std::process::Command::new("powershell")
-                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", ps])
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .output()
-                    .map_err(|e| format!("Falha ao ler stats do PC: {}", e))?;
-                let txt = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                if txt.starts_with('{') {
-                    Ok(txt)
-                } else {
-                    Err("Sem resposta dos sensores do PC.".to_string())
-                }
-            }
             _ => Err(format!("Ação '{}' não suportada.", action)),
         }
     }
@@ -1196,16 +1264,33 @@ fn agent_pc_action(window: tauri::WebviewWindow, action: String) -> Result<Strin
 #[tauri::command]
 fn agent_list_files(window: tauri::WebviewWindow, folder: String, query: Option<String>) -> Result<Vec<AgentFileItem>, String> {
     ensure_main_window(&window)?;
-    let profile = std::env::var("USERPROFILE").map_err(|_| "Pasta do usuário indisponível.".to_string())?;
-    let sub = match folder.trim().to_lowercase().as_str() {
-        "documents" | "documentos" => "Documents",
-        "desktop" | "area de trabalho" | "área de trabalho" => "Desktop",
-        "pictures" | "imagens" => "Pictures",
-        _ => "Downloads",
+    let fallback_profile = || {
+        std::env::var("USERPROFILE")
+            .or_else(|_| std::env::var("HOME"))
+            .map(std::path::PathBuf::from)
+            .map_err(|_| "Pasta do usuário indisponível.".to_string())
     };
-    let dir = std::path::PathBuf::from(profile).join(sub);
+    let resolver = window.app_handle().path();
+    let (label, dir) = match folder.trim().to_lowercase().as_str() {
+        "documents" | "documentos" => (
+            "Documents",
+            resolver.document_dir().or_else(|_| Ok::<_, String>(fallback_profile()?.join("Documents")))?,
+        ),
+        "desktop" | "area de trabalho" | "área de trabalho" => (
+            "Desktop",
+            resolver.desktop_dir().or_else(|_| Ok::<_, String>(fallback_profile()?.join("Desktop")))?,
+        ),
+        "pictures" | "imagens" => (
+            "Pictures",
+            resolver.picture_dir().or_else(|_| Ok::<_, String>(fallback_profile()?.join("Pictures")))?,
+        ),
+        _ => (
+            "Downloads",
+            resolver.download_dir().or_else(|_| Ok::<_, String>(fallback_profile()?.join("Downloads")))?,
+        ),
+    };
     let q = query.unwrap_or_default().trim().to_lowercase();
-    let entries = std::fs::read_dir(&dir).map_err(|e| format!("Não consegui ler {}: {}", sub, e))?;
+    let entries = std::fs::read_dir(&dir).map_err(|e| format!("Não consegui ler {}: {}", label, e))?;
 
     let mut list: Vec<(std::time::SystemTime, AgentFileItem)> = Vec::new();
     for entry in entries.flatten() {
@@ -1238,8 +1323,16 @@ fn agent_list_files(window: tauri::WebviewWindow, folder: String, query: Option<
 #[tauri::command]
 fn agent_organize_downloads(window: tauri::WebviewWindow, preview: bool) -> Result<String, String> {
     ensure_main_window(&window)?;
-    let profile = std::env::var("USERPROFILE").map_err(|_| "Perfil indisponível.".to_string())?;
-    let dir = std::path::PathBuf::from(&profile).join("Downloads");
+    let dir = window
+        .app_handle()
+        .path()
+        .download_dir()
+        .or_else(|_| {
+            let profile = std::env::var("USERPROFILE")
+                .or_else(|_| std::env::var("HOME"))
+                .map_err(|_| "Perfil indisponível.".to_string())?;
+            Ok::<_, String>(std::path::PathBuf::from(profile).join("Downloads"))
+        })?;
     let cat = |ext: &str| -> Option<&'static str> {
         match ext {
             "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" => Some("Imagens"),
@@ -1254,8 +1347,12 @@ fn agent_organize_downloads(window: tauri::WebviewWindow, preview: bool) -> Resu
     let entries = std::fs::read_dir(&dir).map_err(|e| format!("Não consegui ler Downloads: {}", e))?;
     let mut plan: Vec<(std::path::PathBuf, &'static str)> = Vec::new();
     for entry in entries.flatten() {
+        let meta = match entry.symlink_metadata() {
+            Ok(m) if m.is_file() => m,
+            _ => continue,
+        };
+        let _ = meta;
         let path = entry.path();
-        if !path.is_file() { continue; }
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         if let Some(folder) = cat(&ext) { plan.push((path, folder)); }
     }
@@ -1276,8 +1373,22 @@ fn agent_organize_downloads(window: tauri::WebviewWindow, preview: bool) -> Resu
         if dest.exists() {
             let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
             let ext = path.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
-            dest = dest_dir.join(format!("{} (1).{}", stem, ext));
-            if dest.exists() { continue; }
+            let mut free_slot = None;
+            for i in 1..1000 {
+                let cand = if ext.is_empty() {
+                    dest_dir.join(format!("{} ({})", stem, i))
+                } else {
+                    dest_dir.join(format!("{} ({}).{}", stem, i, ext))
+                };
+                if !cand.exists() {
+                    free_slot = Some(cand);
+                    break;
+                }
+            }
+            match free_slot {
+                Some(cand) => dest = cand,
+                None => continue,
+            }
         }
         if std::fs::rename(path, &dest).is_ok() { moved += 1; }
     }
@@ -1300,7 +1411,7 @@ fn agent_move_to_trash(window: tauri::WebviewWindow, path: String) -> Result<Str
         let rel = target.strip_prefix(&base).unwrap_or(&target);
         if let Some(first) = rel.components().next() {
             let name = first.as_os_str().to_string_lossy().to_lowercase();
-            if ["appdata", ".ssh", ".gnupg", "onedrive"].contains(&name.as_str())
+            if ["appdata", ".ssh", ".gnupg", ".aws", ".kube", ".config", ".gitconfig", "ntuser.dat", "onedrive"].contains(&name.as_str())
                 || (rel.components().count() == 1 && target.is_dir() && ["documents", "desktop", "downloads", "pictures", "music", "videos", "documentos", "area de trabalho", "imagens"].contains(&name.as_str())) {
                 return Err("Por segurança, o Lumo não move pastas de sistema para a Lixeira.".to_string());
             }
@@ -1477,30 +1588,41 @@ async fn open_lumo_stream_window(
 }
 
 #[tauri::command]
-fn navigate_lumo_stream(window: tauri::WebviewWindow, app: tauri::AppHandle, url: String, title: String) -> Result<(), String> {
-    ensure_internal_window(&window)?;
+fn navigate_lumo_stream(webview: tauri::Webview, app: tauri::AppHandle, url: String, title: String) -> Result<(), String> {
+    ensure_internal_webview(&webview)?;
     let trimmed = url.trim().to_string();
     if !trimmed.starts_with("https://") {
         return Err("Apenas links HTTPS são suportados.".to_string());
     }
     let parsed_url = tauri::Url::parse(&trimmed).map_err(|e| format!("URL inválida: {}", e))?;
-    match app.get_webview("lv-stage") {
-        Some(stage) => stage
+    if let Some(stage) = app.get_webview("lv-stage") {
+        stage
             .navigate(parsed_url)
-            .map_err(|e| format!("Falha ao navegar: {}", e))?,
-        None => return Err("Janela de streaming não está aberta.".to_string()),
-    }
-    if let Some(win) = app.get_window("lumo_stream") {
-        if !title.trim().is_empty() {
-            let _ = win.set_title(&format!("Lumo Video · {}", title.trim()));
+            .map_err(|e| format!("Falha ao navegar: {}", e))?;
+        if let Some(win) = app.get_window("lumo_stream") {
+            if !title.trim().is_empty() {
+                let _ = win.set_title(&format!("Lumo Video · {}", title.trim()));
+            }
         }
+    } else if let Some(single) = app.get_webview_window("lumo_stream_single") {
+        single
+            .navigate(parsed_url)
+            .map_err(|e| format!("Falha ao navegar: {}", e))?;
+        if !title.trim().is_empty() {
+            let _ = single.set_title(&format!("Lumo Video · {}", title.trim()));
+        }
+    } else {
+        return Err("Janela de streaming não está aberta.".to_string());
     }
     Ok(())
 }
 
 #[tauri::command]
-fn toggle_stream_sidebar(window: tauri::WebviewWindow, app: tauri::AppHandle, collapsed: Option<bool>) -> Result<bool, String> {
-    ensure_internal_window(&window)?;
+fn toggle_stream_sidebar(webview: tauri::Webview, app: tauri::AppHandle, collapsed: Option<bool>, read_only: Option<bool>) -> Result<bool, String> {
+    ensure_internal_webview(&webview)?;
+    if read_only.unwrap_or(false) {
+        return Ok(LUMO_STREAM_COLLAPSED.load(std::sync::atomic::Ordering::Relaxed));
+    }
     let next = match collapsed {
         Some(v) => {
             LUMO_STREAM_COLLAPSED.store(v, std::sync::atomic::Ordering::Relaxed);
@@ -1519,8 +1641,8 @@ fn toggle_stream_sidebar(window: tauri::WebviewWindow, app: tauri::AppHandle, co
 }
 
 #[tauri::command]
-fn close_lumo_stream_window(window: tauri::WebviewWindow, app: tauri::AppHandle) -> Result<(), String> {
-    ensure_internal_window(&window)?;
+fn close_lumo_stream_window(webview: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
+    ensure_internal_webview(&webview)?;
     if let Some(win) = app.get_window("lumo_stream") {
         let _ = win.close();
     }
@@ -1550,8 +1672,8 @@ fn save_session_token(window: tauri::WebviewWindow, token: String) -> Result<(),
 }
 
 #[tauri::command]
-fn get_session_token(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
-    if !matches!(window.label(), "main" | "watch_party" | "lv-sidebar") {
+fn get_session_token(webview: tauri::Webview) -> Result<Option<String>, String> {
+    if !matches!(webview.label(), "main" | "watch_party" | "lv-sidebar") {
         return Err("Sessão indisponível nesta janela.".to_string());
     }
     let entry = Entry::new("com.lumo.assistant", "lumo_session_token")
@@ -2107,6 +2229,8 @@ fn get_cursor_and_buttons() -> Option<(i32, i32, bool)> {
 fn spawn_hit_test_loop(handle: tauri::AppHandle) {
     std::thread::spawn(move || {
         let mut last_ignored = false;
+        let mut last_cursor: (i32, i32, bool) = (i32::MIN, i32::MIN, false);
+        let mut last_move = Instant::now();
         loop {
             let win = handle.get_webview_window("main");
 
@@ -2124,33 +2248,39 @@ fn spawn_hit_test_loop(handle: tauri::AppHandle) {
                 continue;
             }
 
-            let (enabled, rects) = {
-                let state = HIT_TEST_STATE.get_or_init(|| {
-                    Mutex::new(HitTestConfig {
-                        enabled: false,
-                        rects: Vec::new(),
-                    })
-                });
-                match state.lock() {
-                    Ok(cfg) => (cfg.enabled, cfg.rects.clone()),
-                    Err(_) => (false, Vec::new()),
-                }
+            let state = HIT_TEST_STATE.get_or_init(|| {
+                Mutex::new(HitTestConfig {
+                    enabled: false,
+                    rects: Vec::new(),
+                })
+            });
+
+            let is_enabled = match state.lock() {
+                Ok(cfg) => cfg.enabled && !cfg.rects.is_empty(),
+                Err(_) => false,
             };
 
             let mut should_ignore = false;
 
-            if enabled && !rects.is_empty() {
+            if is_enabled {
                 if let (Some((cx, cy, mouse_down)), Ok(pos), Ok(scale)) = (
                     get_cursor_and_buttons(),
                     window.inner_position(),
                     window.scale_factor(),
                 ) {
+                    if (cx, cy, mouse_down) != last_cursor {
+                        last_cursor = (cx, cy, mouse_down);
+                        last_move = Instant::now();
+                    }
                     let rel_x = (cx - pos.x) as f64 / scale.max(0.5);
                     let rel_y = (cy - pos.y) as f64 / scale.max(0.5);
 
-                    let inside = rects.iter().any(|r| {
-                        rel_x >= r.x && rel_x <= (r.x + r.w) && rel_y >= r.y && rel_y <= (r.y + r.h)
-                    });
+                    let inside = match state.lock() {
+                        Ok(cfg) => cfg.rects.iter().any(|r| {
+                            rel_x >= r.x && rel_x <= (r.x + r.w) && rel_y >= r.y && rel_y <= (r.y + r.h)
+                        }),
+                        Err(_) => true,
+                    };
 
                     // Nunca interrompe um arraste iniciado dentro do Lumo
                     if mouse_down && !last_ignored {
@@ -2169,7 +2299,14 @@ fn spawn_hit_test_loop(handle: tauri::AppHandle) {
                 last_ignored = should_ignore;
             }
 
-            std::thread::sleep(Duration::from_millis(if enabled { 28 } else { 140 }));
+            let sleep_ms = if !is_enabled {
+                140
+            } else if last_move.elapsed() > Duration::from_millis(1500) {
+                56
+            } else {
+                28
+            };
+            std::thread::sleep(Duration::from_millis(sleep_ms));
         }
     });
 }
@@ -2180,7 +2317,7 @@ pub fn run() {
         Err(_) => std::process::exit(0),
     };
 
-    let mut sys = System::new_all();
+    let mut sys = System::new();
     sys.refresh_memory();
     sys.refresh_cpu_usage();
 

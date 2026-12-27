@@ -58,6 +58,8 @@
         await invoke('save_api_key', { provider: 'twitch_auth', apiKey: JSON.stringify(twAuth) });
       }
       localStorage.removeItem(AUTH_KEY);
+      if (typeof syncAuthUI === 'function') syncAuthUI();
+      if (typeof renderChatFeed === 'function') renderChatFeed();
     } catch (_) {}
   })();
 
@@ -356,7 +358,8 @@
     pixShowingAlert = true;
 
     const amountStr = ev.amount_cents > 0 ? fmtMoney(ev.amount_cents, ev.currency) : '';
-    const textMsg = ev.message ? `: "${ev.message}"` : '!';
+    const rawMsg = String(ev.message || ev.msg || '').trim();
+    const textMsg = rawMsg ? `: "${rawMsg}"` : '!';
     const headline = amountStr
       ? `LivePix ${amountStr} de ${ev.author}${textMsg}`
       : `LivePix de ${ev.author}${textMsg}`;
@@ -504,6 +507,7 @@
       currency: 'BRL',
       amount: 'R$ 15,00',
       msg: 'Prévia local do LivePix direto na cápsula!',
+      message: 'Prévia local do LivePix direto na cápsula!',
       time: fmtNow()
     };
     pixFeed.unshift(fallback);
@@ -549,10 +553,11 @@
     const tilePing = byId('tile-ping') || allTiles.find((t) => /lumo ping/i.test(t.textContent || ''));
     const tileMusic = grid.querySelector('[data-lm-tile="1"]') || byId('tile-midia');
     const tileBolso = byId('tile-bolso') || allTiles.find((t) => /bolso/i.test(t.textContent || ''));
+    const tileVideo = byId('tile-video') || allTiles.find((t) => /lumo video/i.test(t.textContent || ''));
     const tileUtil = byId('tile-util') || allTiles.find((t) => /foco/i.test(t.textContent || ''));
     const tileKit = byId('tile-kit') || allTiles.find((t) => /kit rápido/i.test(t.textContent || ''));
 
-    const ordered = [tileIa, tilePing, tileMusic, tileBolso, tile, tileUtil, tileKit].filter(Boolean);
+    const ordered = [tileIa, tilePing, tileMusic, tileBolso, tile, tileVideo, tileUtil, tileKit].filter(Boolean);
     for (const el of ordered) grid.appendChild(el);
 
     const finalTiles = Array.from(grid.querySelectorAll(':scope > .hub-tile'));
@@ -561,7 +566,8 @@
       const oldArrow = t.querySelector('.ls-wide-arrow');
       if (oldArrow) oldArrow.remove();
     });
-    if (finalTiles.length % 3 === 1) {
+    grid.classList.toggle('lv-grid-8', finalTiles.length === 8);
+    if (finalTiles.length !== 8 && finalTiles.length % 3 === 1) {
       const last = finalTiles[finalTiles.length - 1];
       last.classList.add('ls-wide-tile');
       const arr = document.createElement('span');
@@ -717,7 +723,7 @@
 
     if (rest.includes(' CLEARMSG ') && tags['target-msg-id']) {
       const del = messages.find((m) => m.id === tags['target-msg-id']);
-      if (del) { del.hidden = true; renderChatFeed(); }
+      if (del) { del.hidden = true; syncTabsCounts(); syncStreamTileBadge(); renderChatFeed(); }
       return;
     }
     if (rest.includes(' CLEARCHAT ') && tags['target-user-id']) {
@@ -725,7 +731,7 @@
       for (const m of messages) {
         if (m.userId === tags['target-user-id'] && !m.hidden) { m.hidden = true; chg = true; }
       }
-      if (chg) renderChatFeed();
+      if (chg) { syncTabsCounts(); syncStreamTileBadge(); renderChatFeed(); }
       return;
     }
 
@@ -806,9 +812,18 @@
       return;
     }
 
+    const prevChannel = cfg.channel;
     disconnectTwitch(true);
     cfg.channel = clean;
     broadcasterId = '';
+    if (prevChannel !== clean) {
+      messages = [];
+      alertCount = 0;
+      aiQueue = [];
+      syncTabsCounts();
+      syncStreamTileBadge();
+      renderChatFeed();
+    }
     saveCfg();
     manualDisconnect = false;
     wsState = 'connecting';
@@ -836,14 +851,23 @@
       notifyCapsule(`Chat da Twitch conectado em #${cfg.channel}!`, 2600);
     };
 
+    let ircRenderRaf = 0;
     ws.onmessage = (ev) => {
       const lines = String(ev.data || '').split('\r\n');
       for (const l of lines) if (l) parseIrcLine(l);
+      if (!ircRenderRaf && typeof renderChatFeed === 'function') {
+        ircRenderRaf = requestAnimationFrame(() => {
+          ircRenderRaf = 0;
+          renderChatFeed();
+        });
+      }
     };
 
     ws.onerror = () => {};
 
+    const sock = ws;
     ws.onclose = () => {
+      if (ws !== sock) return;
       ws = null;
       if (manualDisconnect) {
         wsState = 'disconnected';
@@ -870,8 +894,13 @@
     aiBatchTimer = 0;
     aiQueue = [];
     if (ws) {
-      try { ws.close(); } catch (_) {}
+      const old = ws;
       ws = null;
+      old.onopen = null;
+      old.onmessage = null;
+      old.onerror = null;
+      old.onclose = null;
+      try { old.close(); } catch (_) {}
     }
     wsState = 'disconnected';
     if (!silent) {
@@ -1282,6 +1311,7 @@
   }
 
   function syncTabsCounts() {
+    alertCount = messages.filter((m) => !m.hidden && Boolean(m.flagReason)).length;
     const badge = document.getElementById('ls-tab-alert-cnt');
     const filt = document.getElementById('ls-filter-alerts');
     if (badge) {
@@ -1360,6 +1390,9 @@
   setTimeout(ensureStreamTile, 320);
   setTimeout(ensureStreamTile, 1050);
 
+  if (cfg.noGameMode) {
+    setTimeout(() => applyNoGameMode(true, true), 400);
+  }
   if (cfg.obsInvisible) {
     setTimeout(() => applyObsInvisible(true, true), 450);
   }

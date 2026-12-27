@@ -4,6 +4,8 @@
   let ignoredApps = [];
   try { customGames = JSON.parse(localStorage.getItem('lumo_custom_games') || '[]'); } catch (_) {}
   try { ignoredApps = JSON.parse(localStorage.getItem('lumo_ignored_games') || '[]'); } catch (_) {}
+  if (!Array.isArray(customGames)) customGames = [];
+  if (!Array.isArray(ignoredApps)) ignoredApps = [];
 
   window.isPlayingGame = false;
   window.currentGameName = '';
@@ -15,6 +17,14 @@
   const SYSTEM_BLOCK = [
     'lumo.exe', 'explorer.exe', 'taskmgr.exe', 'searchhost.exe', 'shellexperiencehost.exe',
     'startmenuexperiencehost.exe', 'snippingtool.exe', 'screenclippinghost.exe', 'dwm.exe'
+  ];
+  const NON_GAME_EXES = [
+    ...SYSTEM_BLOCK,
+    'spotify.exe', 'code.exe', 'devenv.exe', 'notepad.exe', 'notepad++.exe',
+    'cmd.exe', 'powershell.exe', 'pwsh.exe', 'windowsterminal.exe',
+    'vlc.exe', 'mpv.exe', 'potplayermini64.exe', 'obs64.exe', 'obs32.exe',
+    'discord.exe', 'whatsapp.exe', 'telegram.exe', 'slack.exe', 'teams.exe', 'ms-teams.exe', 'zoom.exe',
+    'winword.exe', 'excel.exe', 'powerpnt.exe', 'acrobat.exe'
   ];
 
   function saveLists() {
@@ -49,19 +59,20 @@
 
     const isUserIgnored = exe && ignoredApps.includes(exe);
     const isUserCustom = exe && customGames.includes(exe);
+    const isNonGameApp = exe && NON_GAME_EXES.includes(exe) && !isUserCustom;
 
     // 1. Checa banco local de dicas personalizadas (mantém dicas específicas dos jogos conhecidos)
     const ignoredTitle = ['sobreposição', 'captura', 'snipping', 'youtube', 'twitch', 'discord', 'whatsapp', 'visual studio', 'codespaces', 'github', 'lumo'].some((w) => titleLower.includes(w));
     const isBrowser = ['chrome.exe', 'msedge.exe', 'firefox.exe', 'brave.exe', 'opera.exe', 'opera_gx.exe', 'vivaldi.exe'].includes(exe);
     let tipGame = null;
-    if (!isUserIgnored && !ignoredTitle && (!isBrowser || st?.is_game) && rawTitle && typeof gameTipsDB !== 'undefined') {
+    if (!isUserIgnored && !isNonGameApp && !ignoredTitle && (!isBrowser || st?.is_game) && rawTitle && typeof gameTipsDB !== 'undefined') {
       const norm = (s) => ' ' + s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
       const nt = norm(rawTitle);
       tipGame = gameTipsDB.find((g) => g.keys.some((k) => nt.includes(norm(k)))) || null;
     }
 
     // Cloud gaming no navegador: Boosteroid, GeForce NOW, Xbox Cloud
-    const cloudService = ['boosteroid', 'geforce now', 'xbox cloud gaming', 'cloud gaming'].find((w) => titleLower.includes(w));
+    const cloudService = isBrowser ? ['boosteroid', 'geforce now', 'xbox cloud gaming', 'cloud gaming'].find((w) => titleLower.includes(w)) : undefined;
     let cloudGame = '';
     if (cloudService && isBrowser) {
       cloudGame = rawTitle
@@ -73,7 +84,7 @@
       if (/^(google chrome|microsoft edge|mozilla firefox|brave|opera)$/i.test(cloudGame)) cloudGame = '';
     }
 
-    const detected = !isUserIgnored && Boolean(st?.is_game || isUserCustom || tipGame || cloudService);
+    const detected = !isUserIgnored && Boolean(st?.is_game || isUserCustom || tipGame || (cloudService && isBrowser));
     const name = tipGame
       ? tipGame.name
       : (cloudGame || st?.game_name || (isUserCustom ? (rawTitle.slice(0, 34) || exe.replace(/\.exe$/i, '')) : (cloudService ? 'jogo na nuvem' : '')));

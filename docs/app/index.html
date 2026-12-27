@@ -1353,7 +1353,7 @@
         tasks.forEach((t, i) => {
           const row = document.createElement('div');
           row.className = 'task-item' + (t.done ? ' done' : '');
-          row.innerHTML = `<div class="task-left" onclick="toggleTask(${i})"><div class="chk">${t.done ? '' : ''}</div><span>${esc(t.text)}</span></div><button class="del" type="button" onclick="delTask(${i})">×</button>`;
+          row.innerHTML = `<div class="task-left" onclick="toggleTask(${i})"><div class="chk">${t.done ? '✓' : ''}</div><span>${esc(t.text)}</span></div><button class="del" type="button" onclick="delTask(${i})">×</button>`;
           list.appendChild(row);
         });
       }
@@ -1627,7 +1627,7 @@
     }
 
     function renderFriendDmFeed() {
-      const _rawDm = typeof friendDmMsgs !== 'undefined' ? friendDmMsgs : [];
+      const _rawDm = typeof dmMsgs !== 'undefined' ? dmMsgs : [];
       if (Array.isArray(_rawDm)) {
         for (let i = _rawDm.length - 1; i >= 0; i--) {
           const jp = parseMobJam(_rawDm[i]?.body);
@@ -1850,8 +1850,9 @@
         });
         const data = await res.json();
         if (res.ok && data.ok) {
+          const realId = typeof data.id === 'number' && data.id < 1e11 ? data.id : null;
           const msg = {
-            id: data.id || Date.now(),
+            id: realId || ('tmp_' + Date.now()),
             room_code: activeFriend.room_code,
             sender_uid: myPingId,
             sender_name: payload.name,
@@ -1863,7 +1864,7 @@
           if (!dmSeen.has(msg.id)) {
             dmSeen.add(msg.id);
             dmMsgs.push(msg);
-            if (msg.id > dmLastId) dmLastId = msg.id;
+            if (realId && realId > dmLastId) dmLastId = realId;
             dmReadMap[activeFriend.room_code] = dmLastId;
             localStorage.setItem('lm_dm_read_map', JSON.stringify(dmReadMap));
             renderFriendDmFeed();
@@ -2002,11 +2003,12 @@
         });
         const data = await res.json();
         if (res.ok && data.ok) {
-          const obj = { id: data.id || Date.now(), ...payload, created_at: data.created_at || Date.now() };
+          const realId = typeof data.id === 'number' && data.id < 1e11 ? data.id : null;
+          const obj = { id: realId || ('tmp_' + Date.now()), ...payload, created_at: data.created_at || Date.now() };
           if (!pingSeen.has(obj.id)) {
             pingSeen.add(obj.id);
             pingMsgs.push(obj);
-            if (obj.id > pingLastId) pingLastId = obj.id;
+            if (realId && realId > pingLastId) pingLastId = realId;
             renderPingFeed();
           }
         }
@@ -2173,16 +2175,36 @@
       if (!/^https?:\/\/\S+$/i.test(url)) { toast('Esse link do Bolso não é um endereço web válido.'); return; }
       window.open(url, '_blank', 'noopener');
     }
-    function downloadPocketItem(id) {
+    async function downloadPocketItem(id) {
       const it = pocketItems.find((x) => x.id === id);
       if (!it) return;
-      // Arquivo do Bolso é data URL (FileReader), blob ou link http(s); nada de javascript:/file:.
-      const href = String(it.content || '');
-      if (!/^(data:|blob:|https?:\/\/)/i.test(href)) { toast('Esse arquivo do Bolso não pôde ser baixado com segurança.'); return; }
-      const a = document.createElement('a');
-      a.href = href;
-      a.download = it.name || 'arquivo';
-      a.click();
+      const href = String(it.content || '').trim();
+      const safeName = String(it.name || 'arquivo').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').slice(0, 120) || 'arquivo';
+      if (/^https?:\/\/\S+$/i.test(href)) {
+        window.open(href, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      if (/^data:/i.test(href)) {
+        try {
+          const res = await fetch(href);
+          const buf = await res.arrayBuffer();
+          const blobUrl = URL.createObjectURL(new Blob([buf], { type: 'application/octet-stream' }));
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = safeName;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+          return;
+        } catch (_) {}
+      }
+      if (/^blob:/i.test(href)) {
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = safeName;
+        a.click();
+        return;
+      }
+      toast('Esse arquivo do Bolso não pôde ser baixado com segurança.');
     }
     async function deletePocketItem(id) {
       if (!pairToken) return;

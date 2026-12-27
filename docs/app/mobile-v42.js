@@ -423,6 +423,8 @@
     const badge = document.getElementById('wp-room-badge');
     if (inp) inp.value = wpRoom;
     if (badge) badge.textContent = 'Sala ' + wpRoom;
+    clearInterval(wpTimer);
+    wpTimer = setInterval(pollWpRoom, 4500);
   }
 
   renderStreamingShelf();
@@ -457,7 +459,7 @@ window.lumoNotify = function (title, body) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   if (document.visibilityState === 'visible') return;
   try {
-    if (navigator.serviceWorker?.ready) {
+    if (!window.Capacitor && navigator.serviceWorker?.controller && navigator.serviceWorker?.ready) {
       navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, { body, icon: './icon.svg', badge: './icon.svg' })).catch(() => {});
     } else new Notification(title, { body, icon: './icon.svg' });
   } catch (_) {}
@@ -471,13 +473,13 @@ window.lumoNotify = function (title, body) {
     card.className = 'card';
     card.id = 'lm-exclusive';
     card.innerHTML = `
-      <div class="label-xs">Só no Mobile</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-        <button type="button" class="btn-primary" id="lm-voice">Falar com o Lumo</button>
-        <button type="button" class="btn-primary" id="lm-shake-toggle">Agitar p/ enviar texto</button>
+      <div class="card-title" style="margin-bottom:4px !important;">Só no Mobile</div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;">
+        <button type="button" class="btn sm primary" id="lm-voice">Falar com o Lumo</button>
+        <button type="button" class="btn sm soft" id="lm-shake-toggle">Agitar p/ enviar texto</button>
       </div>
-      <div id="lm-battery" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Agite o celular para enviar o texto copiado direto pro PC.</div>`;
+      <div id="lm-battery" style="font-size:12px;color:var(--muted);margin-top:2px;"></div>
+      <div style="font-size:11px;color:var(--muted);">Agite o celular para preparar o texto copiado pro PC.</div>`;
     resumo.appendChild(card);
 
     document.getElementById('lm-voice').onclick = () => {
@@ -487,7 +489,7 @@ window.lumoNotify = function (title, body) {
       rec.lang = 'pt-BR';
       rec.onresult = (e) => {
         const text = e.results?.[0]?.[0]?.transcript || '';
-        const input = document.querySelector('#tab-ia input, #tab-ia textarea');
+        const input = document.querySelector('#tab-ia textarea, #tab-ia input[type="text"], #tab-ia input:not([type="file"]):not([type="hidden"]):not([type="checkbox"])');
         if (input && text) { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); }
         if (window.lumoSay) window.lumoSay(text ? 'Ouvi: ' + text : 'Não entendi, tenta de novo.');
       };
@@ -543,10 +545,10 @@ window.lumoNotify = function (title, body) {
   const card = document.getElementById('lm-exclusive');
   if (!card || document.getElementById('lm-geo-btn')) return;
   const row = document.createElement('div');
-  row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;';
+  row.style.cssText = 'display:flex;gap:7px;flex-wrap:wrap;';
   row.innerHTML = `
-    <button type="button" class="btn-primary" id="lm-geo-btn">Lembrar ao chegar aqui</button>
-    <button type="button" class="btn-primary" id="lm-qr-btn">Escanear QR</button>`;
+    <button type="button" class="btn sm soft" id="lm-geo-btn">Lembrar ao chegar aqui</button>
+    <button type="button" class="btn sm soft" id="lm-qr-btn">Escanear QR</button>`;
   card.appendChild(row);
 
   document.getElementById('lm-geo-btn').onclick = () => {
@@ -555,25 +557,36 @@ window.lumoNotify = function (title, body) {
     if (!text) return;
     navigator.geolocation.getCurrentPosition((pos) => {
       const list = JSON.parse(localStorage.getItem('lm_geo_reminders') || '[]');
-      list.push({ text, lat: pos.coords.latitude, lon: pos.coords.longitude, done: false });
+      // Só arma quando o usuário sair do raio (>250m) para não disparar no ato da criação
+      list.push({ text, lat: pos.coords.latitude, lon: pos.coords.longitude, done: false, armed: false });
       localStorage.setItem('lm_geo_reminders', JSON.stringify(list));
-      if (window.lumoSay) window.lumoSay('Lembrete salvo pra este lugar!');
+      if (window.lumoSay) window.lumoSay('Lembrete salvo pra quando você voltar a este lugar!');
       watchGeo();
     }, () => { if (window.lumoSay) window.lumoSay('Não consegui sua localização.'); });
   };
 
-  let watching = false;
+  let watchId = null;
+  function stopGeoWatch() {
+    if (watchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+    }
+  }
   function watchGeo() {
-    if (watching || !navigator.geolocation) return;
-    watching = true;
-    navigator.geolocation.watchPosition((pos) => {
+    if (watchId !== null || !navigator.geolocation) return;
+    watchId = navigator.geolocation.watchPosition((pos) => {
       const list = JSON.parse(localStorage.getItem('lm_geo_reminders') || '[]');
       let changed = false;
       list.forEach((r) => {
         if (r.done) return;
         const dLat = (pos.coords.latitude - r.lat) * 111000;
-        const dLon = (pos.coords.longitude - r.lon) * 111000;
-        if (Math.hypot(dLat, dLon) < 150) {
+        const dLon = (pos.coords.longitude - r.lon) * 111000 * Math.cos((r.lat * Math.PI) / 180);
+        const dist = Math.hypot(dLat, dLon);
+        if (r.armed === false) {
+          if (dist > 250) { r.armed = true; changed = true; }
+          return;
+        }
+        if (dist < 150) {
           r.done = true; changed = true;
           if (window.lumoNotify) window.lumoNotify('Lumo lembrete', r.text);
           if (window.lumoSay) window.lumoSay('Lembrete: ' + r.text);
@@ -581,6 +594,7 @@ window.lumoNotify = function (title, body) {
         }
       });
       if (changed) localStorage.setItem('lm_geo_reminders', JSON.stringify(list));
+      if (!list.some((r) => !r.done)) stopGeoWatch();
     }, () => {}, { enableHighAccuracy: false, maximumAge: 60000 });
   }
   if (JSON.parse(localStorage.getItem('lm_geo_reminders') || '[]').some((r) => !r.done)) watchGeo();
@@ -590,19 +604,24 @@ window.lumoNotify = function (title, body) {
       if (window.lumoSay) window.lumoSay('Leitura de QR não suportada neste navegador.');
       return;
     }
+    let stream = null;
+    let video = null;
+    const stop = () => {
+      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+      if (video) { video.remove(); video = null; }
+    };
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      const video = document.createElement('video');
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      video = document.createElement('video');
       video.srcObject = stream;
       video.setAttribute('playsinline', '');
       video.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:9999;background:#000;';
       document.body.appendChild(video);
       await video.play();
       const detector = new BarcodeDetector({ formats: ['qr_code'] });
-      const stop = () => { stream.getTracks().forEach((t) => t.stop()); video.remove(); };
       video.onclick = stop;
       const scan = async () => {
-        if (!video.isConnected) return;
+        if (!video || !video.isConnected) return;
         try {
           const codes = await detector.detect(video);
           if (codes.length) {
@@ -610,7 +629,9 @@ window.lumoNotify = function (title, body) {
             stop();
             if (navigator.vibrate) navigator.vibrate(60);
             if (window.lumoSay) window.lumoSay('QR lido: ' + value.slice(0, 80));
-            if (/^https?:\/\//i.test(value)) window.open(value, '_blank', 'noopener');
+            if (/^https?:\/\//i.test(value) && confirm('Abrir link do QR?\n' + value.slice(0, 140))) {
+              window.open(value, '_blank', 'noopener');
+            }
             return;
           }
         } catch (_) {}
@@ -618,6 +639,7 @@ window.lumoNotify = function (title, body) {
       };
       scan();
     } catch (_) {
+      stop();
       if (window.lumoSay) window.lumoSay('Câmera não autorizada.');
     }
   };

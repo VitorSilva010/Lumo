@@ -87,6 +87,7 @@
       if (typeof updateGreetingUI === 'function') updateGreetingUI();
     }
 
+    window.dispatchEvent(new CustomEvent('lumo-account-changed', { detail: { uid: acc.uid, tag: acc.tag || '' } }));
     if (prevUid !== acc.uid || acc.tag) {
       setTimeout(() => window.LumoFriends?.syncProfile?.(), 200);
     }
@@ -212,6 +213,7 @@
     await writeVaultToken('');
     account = null;
     renderAccountCard();
+    window.dispatchEvent(new CustomEvent('lumo-account-changed', { detail: { loggedOut: true } }));
     notify(allDevices ? 'Sessão encerrada em todos os dispositivos!' : 'Você saiu da Conta Lumo neste PC.', 2800);
   }
 
@@ -235,7 +237,15 @@
       }
       await writeVaultToken('');
       account = null;
-      localStorage.removeItem('lumo_ping_tag');
+      const purgeExact = ['lumo_ping_tag', 'lumo_ping_uid', 'lumo_ping_room', 'lumo_ping_recents', 'lumo_dm_read_map'];
+      purgeExact.forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('lumo_dm_hist_')) localStorage.removeItem(k);
+        }
+      } catch (_) {}
+      window.dispatchEvent(new CustomEvent('lumo-account-changed', { detail: { deleted: true } }));
       renderAccountCard();
       notify('Conta Lumo e dados vinculados excluídos definitivamente.', 3800);
     } catch (_) {
@@ -257,8 +267,9 @@
 
     if (account) {
       const init = (account.name || 'L').trim().charAt(0).toUpperCase();
-      const avHtml = account.avatar
-        ? `<img class="la-avatar" src="${esc(account.avatar)}" alt="${esc(account.name)}" />`
+      const safeAvatar = /^https:\/\/\S+$/i.test(account.avatar || '') ? account.avatar : '';
+      const avHtml = safeAvatar
+        ? `<img class="la-avatar" src="${esc(safeAvatar)}" alt="${esc(account.name)}" referrerpolicy="no-referrer" />`
         : `<div class="la-avatar">${esc(init)}</div>`;
       const tag = account.tag || localStorage.getItem('lumo_ping_tag') || '';
 
@@ -318,8 +329,8 @@
     privRow.innerHTML = '<button type="button" style="background:none;border:none;padding:0;color:var(--muted);font-size:9.6px;cursor:pointer;text-decoration:underline;">Política de Privacidade</button>';
     privRow.querySelector('button').addEventListener('click', () => {
       const u = 'https://vitorsilva010.github.io/Lumo/privacidade.html';
-      if (typeof invoke === 'function') invoke('open_external_url', { url: u }).catch(() => window.open(u, '_blank'));
-      else window.open(u, '_blank');
+      if (typeof invoke === 'function') invoke('open_external_url', { url: u }).catch(() => window.open(u, '_blank', 'noopener'));
+      else window.open(u, '_blank', 'noopener');
     });
     card.appendChild(privRow);
   }
@@ -334,7 +345,6 @@
   window.LumoAccount = {
     isLoggedIn: () => Boolean(sessionToken && account),
     getAccount: () => account,
-    getToken: () => sessionToken,
     getAuthHeaders,
     startGoogleLogin,
     logout,

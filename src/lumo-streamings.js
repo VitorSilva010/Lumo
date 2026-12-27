@@ -48,22 +48,25 @@
     }
     const mySeq = ++streamOpenSeq;
     let fellBack = false;
+    let raceTimer = 0;
     if (typeof say === 'function') say(`Abrindo ${title || 'streaming'} no Lumo...`, 4000, true);
     // Se a janela interna travar (Promise pendurada), o timeout aciona o
-    // fallback; se ela abrir atrasada depois do fallback, fecha pra não duplicar.
+    // fallback; só fecha se caiu no fallback (nunca fecha uma janela mais nova).
     const internal = invoke('open_lumo_stream_window', { url, title: title || 'Streaming', collapsed })
       .then(async () => {
-        if (fellBack || mySeq !== streamOpenSeq) {
+        if (fellBack && mySeq === streamOpenSeq) {
           try { await invoke('close_lumo_stream_window'); } catch (_) {}
           return;
         }
+        if (mySeq !== streamOpenSeq) return;
         if (typeof hopPill === 'function') hopPill();
         if (typeof say === 'function') say(`Abrindo ${title || 'Lumo Video'} com DRM!`, 2400, true);
       });
+    internal.catch(() => {});
     try {
       await Promise.race([
         internal,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 15000))
+        new Promise((_, reject) => { raceTimer = setTimeout(() => reject(new Error('timeout')), 15000); })
       ]);
     } catch (err) {
       if (mySeq !== streamOpenSeq) return;
@@ -73,6 +76,8 @@
         const win = window.open(url, '_blank', 'noopener');
         if (!win && typeof say === 'function') say('Erro ao abrir Lumo Video: ' + err, 4200, true);
       }
+    } finally {
+      clearTimeout(raceTimer);
     }
   };
 
@@ -83,7 +88,7 @@
       || document.getElementById('view-cinema');
     if (direct) return direct;
     const views = Array.from(document.querySelectorAll('.view'));
-    return views.find((v) => /watchs*party|lumos*v[ií]deo/i.test(v.textContent || '') && v.id !== 'view-resumo') || null;
+    return views.find((v) => /watch\s*party|lumo\s*v[ií]deo/i.test(v.textContent || '') && v.id !== 'view-resumo') || null;
   }
 
   function mountShelf() {
@@ -103,9 +108,9 @@
           Barra recolhida
         </label>
       </div>
-      <div style="display:flex;gap:6px;margin:8px 0;">
-        <input type="text" id="lv-search-input" placeholder="Buscar filme ou série..." style="flex:1;" />
-        <select id="lv-search-service">${STREAMINGS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+      <div style="display:flex;gap:6px;margin:8px 0;flex-wrap:wrap;align-items:center;">
+        <input type="text" id="lv-search-input" placeholder="Buscar filme ou série..." style="flex:1 1 130px;min-width:0;" />
+        <select id="lv-search-service" style="flex:0 1 auto;min-width:90px;">${STREAMINGS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
         <button type="button" class="lv-stream-btn" id="lv-search-btn">Buscar</button>
         <button type="button" class="lv-stream-btn" id="lv-continue-btn">Continuar</button>
       </div>
@@ -157,8 +162,21 @@
     return true;
   }
 
-  mountShelf();
-  const obs = new MutationObserver(() => { mountShelf(); });
-  obs.observe(document.body, { childList: true, subtree: true });
-  document.addEventListener('click', () => setTimeout(mountShelf, 80));
+  let obs = null;
+  function onDocClick() {
+    setTimeout(() => {
+      if (mountShelf()) stopWatching();
+    }, 80);
+  }
+  function stopWatching() {
+    if (obs) { obs.disconnect(); obs = null; }
+    document.removeEventListener('click', onDocClick);
+  }
+  if (!mountShelf()) {
+    obs = new MutationObserver(() => {
+      if (mountShelf()) stopWatching();
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('click', onDocClick, { passive: true });
+  }
 })();

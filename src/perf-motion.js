@@ -1,17 +1,28 @@
 // === LUMO v2.9.6 — MOTOR DE OTIMIZAÇÃO, MODO ECONOMIA & MICRO-ANIMAÇÕES ===
 (function initLumoPerfMotion() {
   window.lumoEcoMode = false;
-  let reducedMotion = localStorage.getItem('lumo_reduced_motion') === 'true';
+  const reduceMql = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const storedReduce = localStorage.getItem('lumo_reduced_motion');
+  let reducedMotion = storedReduce !== null ? storedReduce === 'true' : Boolean(reduceMql?.matches);
 
-  function applyReducedMotion(on) {
+  function applyReducedMotion(on, persist = true) {
     reducedMotion = Boolean(on);
-    localStorage.setItem('lumo_reduced_motion', String(reducedMotion));
+    if (persist) {
+      try { localStorage.setItem('lumo_reduced_motion', String(reducedMotion)); } catch (_) {}
+    }
     document.body.classList.toggle('reduced-motion', reducedMotion);
     const chk = document.getElementById('reduced-motion-toggle');
     if (chk) chk.checked = reducedMotion;
   }
-  applyReducedMotion(reducedMotion);
-  window.setReducedMotion = applyReducedMotion;
+  applyReducedMotion(reducedMotion, false);
+  if (reduceMql && typeof reduceMql.addEventListener === 'function') {
+    reduceMql.addEventListener('change', (ev) => {
+      if (localStorage.getItem('lumo_reduced_motion') === null) {
+        applyReducedMotion(ev.matches, false);
+      }
+    });
+  }
+  window.setReducedMotion = (on) => applyReducedMotion(on, true);
 
   const pill = document.getElementById('lumo-pill');
 

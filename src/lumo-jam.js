@@ -10,7 +10,7 @@
   };
 
   function esc(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   let drawerOpen = false;
@@ -24,7 +24,10 @@
   function trackFromCompact(tr) {
     if (!tr) return null;
     if (tr.s === 'sp') return { id: 'sp_' + tr.id, uri: 'spotify:track:' + tr.id, source: 'spotify', title: tr.ti, artist: tr.ar, artwork: '', duration: Number(tr.d || 0) };
-    if (tr.s === 'yt') return { id: 'yt_' + tr.id, videoId: tr.id, source: 'youtube', title: tr.ti, artist: tr.ar, artwork: 'https://i.ytimg.com/vi/' + tr.id + '/hqdefault.jpg', duration: Number(tr.d || 0) };
+    if (tr.s === 'yt') {
+      const safeId = /^[a-zA-Z0-9_-]{6,20}$/.test(String(tr.id || '')) ? String(tr.id) : '';
+      return { id: 'yt_' + safeId, videoId: safeId, source: 'youtube', title: tr.ti, artist: tr.ar, artwork: safeId ? ('https://i.ytimg.com/vi/' + safeId + '/hqdefault.jpg') : '', duration: Number(tr.d || 0) };
+    }
     return { id: tr.id, source: 'audius', title: tr.ti, artist: tr.ar, artwork: '', duration: Number(tr.d || 0) };
   }
   function queueHtml() {

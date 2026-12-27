@@ -29,17 +29,23 @@
   }
 
   setInterval(() => {
+    if (typeof isShuttingDown !== 'undefined' && isShuttingDown) return;
     const game = window.currentGameName || '';
     if (game && game !== lastGame) {
       lastGame = game;
-      // Mostra na inicialização do jogo, enquanto ele ainda está abrindo
+      // Mostra na inicialização do jogo, enquanto ele ainda está abrindo (respeitando Furtivo/Mudo/Oculto)
       generateTip(game).then(() => {
-        if (pendingTip && pendingTip.game === game && typeof say === 'function') {
-          say('Enquanto ' + game + ' abre: ' + pendingTip.tip, 9000, true);
-          if (localStorage.getItem('lumo_voice_tips') === '1') {
-            Promise.resolve(window.LumoVoiceTip?.('game-' + game.toLowerCase().replace(/[^a-z0-9]+/g, '-'), pendingTip.tip))
-              .then((played) => { if (!played && typeof speakText === 'function') speakText(pendingTip.tip); });
-          }
+        if (!pendingTip || pendingTip.game !== game) return;
+        const stealth = typeof isStealth === 'function' && isStealth();
+        const hiddenInGame = typeof isHiddenInGame !== 'undefined' && isHiddenInGame;
+        if (stealth || hiddenInGame) return;
+        if (typeof say === 'function') {
+          say('Enquanto ' + game + ' abre: ' + pendingTip.tip, 9000);
+        }
+        const muted = typeof voiceMode !== 'undefined' && voiceMode === 'mute';
+        if (!muted && localStorage.getItem('lumo_voice_tips') === '1') {
+          Promise.resolve(window.LumoVoiceTip?.('game-' + game.toLowerCase().replace(/[^a-z0-9]+/g, '-'), pendingTip.tip))
+            .then((played) => { if (!played && typeof speakText === 'function') speakText(pendingTip.tip); });
         }
       });
     }
@@ -66,6 +72,9 @@
 
 // Voz premium com cache compartilhado: gera uma vez, todos reutilizam
 window.LumoVoiceTip = async function (key, text) {
+  if ((typeof voiceMode !== 'undefined' && voiceMode === 'mute') || (typeof isStealth === 'function' && isStealth())) {
+    return false;
+  }
   try {
     const slug = key.replace(/^game-/, '');
     const staticAudio = new Audio('https://vitorsilva010.github.io/Lumo/audio/dica-' + slug + '.mp3');

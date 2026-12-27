@@ -444,8 +444,16 @@
       const cpuEl = document.getElementById('cpu-val') || document.getElementById('stat-cpu') || hero.querySelector('[id*="cpu"]');
       const ramEl = document.getElementById('ram-val') || document.getElementById('stat-ram') || hero.querySelector('[id*="ram"]');
       const parsePct = (el) => {
-        const m = String(el?.textContent || '').match(/(\d+(?:[.,]\d+)?)\s*%/);
-        return m ? Math.min(100, Math.round(parseFloat(m[1].replace(',', '.')))) : null;
+        const txt = String(el?.textContent || '');
+        const mPct = txt.match(/(\d+(?:[.,]\d+)?)\s*%/);
+        if (mPct) return Math.min(100, Math.round(parseFloat(mPct[1].replace(',', '.'))));
+        const mGb = txt.match(/(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*g/i);
+        if (mGb) {
+          const used = parseFloat(mGb[1].replace(',', '.'));
+          const tot = parseFloat(mGb[2].replace(',', '.'));
+          if (tot > 0) return Math.min(100, Math.round((used / tot) * 100));
+        }
+        return null;
       };
       const applyMeter = (valId, fillId, pct) => {
         const ve = document.getElementById(valId);
@@ -463,11 +471,14 @@
 
     function syncUtilVisibility() {
       const isFocus = activeUtilTab === 'focus';
-      [pomoCard, remCard, breathCard].forEach((c) => c && c.classList.toggle('v37-hidden', !isFocus));
+      const fixedRemCard = document.getElementById('fixed-reminders-card');
+      const notesCard = document.getElementById('quick-notes')?.closest('.card') || null;
+      const focusExtras = [fixedRemCard, notesCard].filter(Boolean);
+      [pomoCard, remCard, breathCard, ...focusExtras].forEach((c) => c && c.classList.toggle('v37-hidden', !isFocus));
       [pcCard, cafeCard, sleepCard].forEach((c) => c && c.classList.toggle('v37-hidden', isFocus));
       // Mantém quaisquer cards extras (ex: de plugins) visíveis na aba PC
       Array.from(view.children).forEach((el) => {
-        if (el === tabs || [pomoCard, remCard, breathCard, pcCard, cafeCard, sleepCard].includes(el)) return;
+        if (el === tabs || [pomoCard, remCard, breathCard, ...focusExtras, pcCard, cafeCard, sleepCard].includes(el)) return;
         el.classList.toggle('v37-hidden', isFocus);
       });
       if (!isFocus) syncPcMeters();

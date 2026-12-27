@@ -54,6 +54,9 @@ function loadPdfJs() {
   pdfJsPromise = new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    // Versão imutável no cdnjs: SRI trava o arquivo exato auditado.
+    s.integrity = 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e';
+    s.crossOrigin = 'anonymous';
     s.onload = () => {
       if (window.pdfjsLib) {
         window.pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -369,10 +372,11 @@ window.renderPocket = function () {
   if (!list) return;
 
   if (!pocketFiles.length) {
+    window.__bolsoLastLen = 0;
     list.innerHTML = `
       <div class="bolso-empty">
         <div class="bolso-empty-title">Bandeja limpa</div>
-        <div class="bolso-empty-sub">Converta imagens, resuma PDFs ou transcreva áudios. Exportações vão para <strong>Área de Trabalho\Lumo_Arquivos</strong>.</div>
+        <div class="bolso-empty-sub">Converta imagens, resuma PDFs ou transcreva áudios. Exportações vão para <strong>Área de Trabalho&#92;Lumo_Arquivos</strong>.</div>
       </div>`;
     return;
   }

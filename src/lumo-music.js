@@ -33,7 +33,18 @@
   };
 
   function esc(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  function safeArtUrl(u) {
+    const s = String(u || '').trim();
+    if (!/^https?:\/\//i.test(s)) return '';
+    if (/['"()\\\r\n]/.test(s)) return '';
+    return s;
   }
   function fmtSec(sec) {
     if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -84,6 +95,7 @@
   window.addEventListener('mouseup', () => { seeking = false; });
   window.addEventListener('touchend', () => { seeking = false; }, { passive: true });
   let playReqSeq = 0;
+  let spAuthRetryCount = 0;
 
   let likes = [];
   let playlists = [];
@@ -439,6 +451,7 @@
       return;
     }
     if (d.type === 'lumo-sp-ready') {
+      spAuthRetryCount = 0;
       spDeviceId = d.device_id || '';
       const waiters = spDeviceWaiters.splice(0);
       waiters.forEach((fn) => fn(spDeviceId));
@@ -448,7 +461,13 @@
       if (d.kind === 'account' && typeof say === 'function') {
         say('O Spotify SDK exige conta Spotify Premium ativa.', 3600, true);
       } else if (d.kind === 'auth') {
-        spGetValidToken().then((tk) => { if (tk) sendSp({ type: 'sp-init', token: tk, volume: volume / 100 }); });
+        spAuthRetryCount++;
+        if (spAuthRetryCount <= 2) {
+          if (spTokens) spTokens.expires_at = 0;
+          spGetValidToken().then((tk) => { if (tk) sendSp({ type: 'sp-init', token: tk, volume: volume / 100 }); });
+        } else if (typeof say === 'function') {
+          say('Sessão do Spotify expirou. Reconecte nas configurações do player.', 3600, true);
+        }
       }
       return;
     }
@@ -561,7 +580,6 @@
     if (Number.isFinite(audio.duration) && audio.duration > 0) duration = audio.duration;
     updateProgressDOM();
     syncActiveLyric();
-    emitJamAction('seek');
     maybePrefetchNext();
   });
   audio.addEventListener('ended', () => {
@@ -832,6 +850,10 @@
     curTime = 0;
     duration = 0;
     lyricsLines = [];
+    if ('mediaSession' in navigator) {
+      try { navigator.mediaSession.playbackState = 'none'; } catch (_) {}
+    }
+    emitJamAction('pause');
     syncGlobalVisuals();
     renderHero();
     renderLyricsBox();
@@ -877,6 +899,7 @@
     else if (Number.isFinite(audio.duration)) audio.currentTime = target;
     updateProgressDOM();
     syncActiveLyric();
+    emitJamAction('seek');
   }
 
   function setVol(v) {
@@ -1397,13 +1420,14 @@
     const curVal = Math.min(Math.floor(curTime), maxVal);
     const pct = Math.round((curVal / maxVal) * 100);
 
-    hero.classList.toggle('has-art', Boolean(currentTrack?.artwork));
+    const safeArt = safeArtUrl(currentTrack?.artwork);
+    hero.classList.toggle('has-art', Boolean(safeArt));
     const heroHtml = `
-      <div class="lm-hero-glow" style="${currentTrack?.artwork ? `background-image:url('${esc(currentTrack.artwork)}')` : ''}"></div>
+      <div class="lm-hero-glow" style="${safeArt ? `background-image:url('${esc(safeArt)}')` : ''}"></div>
       <div class="lm-hero-inner">
         <div class="lm-top-row">
           <div class="lm-cover">
-            ${currentTrack?.artwork ? `<img src="${esc(currentTrack.artwork)}" alt="" />` : IC.music}
+            ${safeArt ? `<img src="${esc(safeArt)}" alt="" />` : IC.music}
             ${currentTrack ? '<span class="lm-eq-badge"><i></i><i></i><i></i></span>' : ''}
           </div>
           <div class="lm-meta">
@@ -1807,7 +1831,7 @@
       const act = actBtn.dataset.tact;
       if (act === 'like') toggleLike(track);
       else if (act === 'queue') { queue.push({ ...track }); if (typeof say === 'function') say(`"${track.title}" na fila ✓`, 1600, true); renderLibrary(); }
-      else if (act === 'qrem') { queue.splice(idx, 1); if (queueIdx >= queue.length) queueIdx = queue.length - 1; renderLibrary(); }
+      else if (act === 'qrem') { queue.splice(idx, 1); if (idx < queueIdx) queueIdx--; else if (queueIdx >= queue.length) queueIdx = queue.length - 1; renderLibrary(); }
       else if (act === 'pladd') addToPlaylistPrompt(track);
       else if (act === 'plrem' && pl) { pl.tracks.splice(idx, 1); savePlaylists(); renderLibrary(); }
       return;
@@ -1847,13 +1871,15 @@
         duration: Number(tr.d || 0)
       };
     } else if (tr.s === 'yt') {
+      const safeYtId = /^[a-zA-Z0-9_-]{6,20}$/.test(String(tr.id || '')) ? String(tr.id) : '';
+      if (!safeYtId) return;
       track = {
-        id: 'yt_' + tr.id,
-        videoId: tr.id,
+        id: 'yt_' + safeYtId,
+        videoId: safeYtId,
         source: 'youtube',
         title: tr.ti,
         artist: tr.ar,
-        artwork: `https://i.ytimg.com/vi/${tr.id}/hqdefault.jpg`,
+        artwork: `https://i.ytimg.com/vi/${safeYtId}/hqdefault.jpg`,
         duration: Number(tr.d || 0)
       };
     } else if (tr.s === 'au') {

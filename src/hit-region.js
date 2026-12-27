@@ -9,10 +9,11 @@
   let rafId = 0;
   let lastPayload = '';
 
-  function isVisible(el) {
+  function isVisible(el, allowFadeIn = false) {
     if (!el) return false;
     const cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false;
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    if (!allowFadeIn && parseFloat(cs.opacity) < 0.05) return false;
     const r = el.getBoundingClientRect();
     return r.width > 2 && r.height > 2;
   }
@@ -39,12 +40,12 @@
     if (pillRect) pushRect(rects, pillRect, 2);
 
     const panel = document.getElementById('panel');
-    if (panel && panel.classList.contains('open') && isVisible(panel)) {
+    if (panel && panel.classList.contains('open') && isVisible(panel, true)) {
       pushRect(rects, panel.getBoundingClientRect(), 2);
     }
 
     const mini = document.getElementById('pill-mini-player');
-    if (mini && mini.classList.contains('show') && isVisible(mini)) {
+    if (mini && mini.classList.contains('show') && isVisible(mini, true)) {
       const mr = mini.getBoundingClientRect();
       pushRect(rects, mr, 3);
       // Ponte invisível entre cápsula e mini-player para o mouse deslizar sem perder o hover
@@ -60,13 +61,13 @@
     }
 
     const bubble = document.getElementById('speech-bubble');
-    if (bubble && bubble.classList.contains('show') && isVisible(bubble)) {
+    if (bubble && bubble.classList.contains('show') && isVisible(bubble, true)) {
       pushRect(rects, bubble.getBoundingClientRect(), 2);
     }
 
-    // Eventuais modais ou menus flutuantes abertos fora do #panel
-    document.querySelectorAll('.lumo-modal.open, .ctx-menu.show, #context-menu.show').forEach((el) => {
-      if (isVisible(el)) pushRect(rects, el.getBoundingClientRect(), 2);
+    // Eventuais modais, lightboxes ou menus flutuantes abertos fora do #panel
+    document.querySelectorAll('.lumo-modal.open, .ctx-menu.show, #context-menu.show, #lm-lightbox.open, #lm-lightbox.show').forEach((el) => {
+      if (isVisible(el, true)) pushRect(rects, el.getBoundingClientRect(), 2);
     });
 
     if (!rects.length) return { enabled: false, rects: [] };
@@ -87,12 +88,14 @@
     rafId = requestAnimationFrame(syncHitRects);
   }
 
-  // Observa mudanças de classe/estilo nos elementos interativos da cápsula
+  // Observa mudanças de classe/estilo nos elementos interativos (ignora style em #lumo-pill para evitar spam de --tilt no hover)
   const watchIds = ['lumo-pill', 'panel', 'pill-mini-player', 'speech-bubble', 'cinema-stage'];
   const mo = new MutationObserver(scheduleSync);
   watchIds.forEach((id) => {
     const el = document.getElementById(id);
-    if (el) mo.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+    if (!el) return;
+    const filter = id === 'lumo-pill' ? ['class'] : ['class', 'style'];
+    mo.observe(el, { attributes: true, attributeFilter: filter });
   });
 
   // Observa mudanças de largura da cápsula (HUD de relógio, download chip, etc.)

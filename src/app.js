@@ -353,7 +353,9 @@ async function togglePanel(forceState) {
     playChirp(620, 440, 0.12);
     setTimeout(async () => {
       panel.classList.remove('closing');
-      await syncWindowMode(trayOnlyMode ? 'tray_hidden' : 'pill');
+      if (!window.cinemaPlaying) {
+        await syncWindowMode(trayOnlyMode ? 'tray_hidden' : 'pill');
+      }
       isClosing = false;
     }, 155);
   }
@@ -652,50 +654,120 @@ function stopAmbient() {
 function toggleAmbient(mode) {
   if (!isPro) { playChirp(320, 240, 0.18); openView('config'); say('Sons ambiente são do Lumo Pro!', 2400, true); return; }
   if (activeAmbient === mode) { stopAmbient(); return; }
-  stopAmbient(); activeAmbient = mode;
-  document.getElementById('amb-' + mode).classList.add('active');
-  document.getElementById('tile-midia').classList.add('active-tile');
-  document.getElementById('mm-lofi-btn').classList.toggle('active', mode === 'lofi');
-  const label = mode === 'lofi' ? 'Lo-fi Zen (Offline)' : mode === 'rain' ? 'Som de Chuva' : 'Som de Foco';
-  document.getElementById('sub-midia').textContent = label;
-  document.getElementById('mini-media-title').textContent = label;
-  document.getElementById('mini-media-sub').textContent = 'Tocando ambiente';
-  syncPlayVisuals();
+  stopAmbient();
+  try {
+    activeAmbient = mode;
+    document.getElementById('amb-' + mode)?.classList.add('active');
+    document.getElementById('tile-midia')?.classList.add('active-tile');
+    document.getElementById('mm-lofi-btn')?.classList.toggle('active', mode === 'lofi');
+    const label = mode === 'lofi' ? 'Lo-fi Zen (Offline)' : mode === 'rain' ? 'Som de Chuva' : 'Som de Foco';
+    const subMidia = document.getElementById('sub-midia');
+    if (subMidia) subMidia.textContent = label;
+    const mmTitle = document.getElementById('mini-media-title');
+    if (mmTitle) mmTitle.textContent = label;
+    const mmSub = document.getElementById('mini-media-sub');
+    if (mmSub) mmSub.textContent = 'Tocando ambiente';
+    syncPlayVisuals();
 
-  const ctx = getAudioCtx();
-  ambientGain = ctx.createGain();
-  ambientGain.gain.value = ((document.getElementById('ambient-vol').value || 35) / 100) * 0.28;
-  ambientGain.connect(ctx.destination);
+    const ctx = getAudioCtx();
+    ambientGain = ctx.createGain();
+    const volEl = document.getElementById('ambient-vol');
+    ambientGain.gain.value = ((Number(volEl ? volEl.value : 35) || 35) / 100) * 0.28;
+    ambientGain.connect(ctx.destination);
 
-  if (mode === 'rain' || mode === 'brown') {
-    const bufferSize = ctx.sampleRate * 2;
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    let lastOut = 0;
-    for (let i = 0; i < bufferSize; i++) {
-      const white = Math.random() * 2 - 1;
-      lastOut = (lastOut + 0.02 * white) / 1.02;
-      data[i] = mode === 'brown' ? lastOut * 3.5 : white * 0.35;
+    if (mode === 'rain' || mode === 'brown') {
+      const bufferSize = ctx.sampleRate * 2;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.02 * white) / 1.02;
+        data[i] = mode === 'brown' ? lastOut * 3.5 : white * 0.35;
+      }
+      const noise = ctx.createBufferSource(); noise.buffer = buffer; noise.loop = true;
+      const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = mode === 'rain' ? 950 : 280;
+      noise.connect(filter); filter.connect(ambientGain); noise.start(); ambientNodes.push(noise);
+    } else if (mode === 'lofi') {
+      const chords = [[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,349.23]];
+      let step = 0;
+      const playChord = () => {
+        chords[step++ % chords.length].forEach((freq, idx) => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = 'triangle'; osc.frequency.value = freq;
+          const now = ctx.currentTime + idx * 0.04;
+          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.09, now + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+          osc.connect(g); g.connect(ambientGain); osc.start(now); osc.stop(now + 2.5);
+        });
+      };
+      playChord(); lofiTimer = setInterval(playChord, 2600);
     }
-    const noise = ctx.createBufferSource(); noise.buffer = buffer; noise.loop = true;
-    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = mode === 'rain' ? 950 : 280;
-    noise.connect(filter); filter.connect(ambientGain); noise.start(); ambientNodes.push(noise);
-  } else if (mode === 'lofi') {
-    const chords = [[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,349.23]];
-    let step = 0;
-    const playChord = () => {
-      chords[step++ % chords.length].forEach((freq, idx) => {
-        const osc = ctx.createOscillator(), g = ctx.createGain();
-        osc.type = 'triangle'; osc.frequency.value = freq;
-        const now = ctx.currentTime + idx * 0.04;
-        g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.09, now + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
-        osc.connect(g); g.connect(ambientGain); osc.start(now); osc.stop(now + 2.5);
-      });
-    };
-    playChord(); lofiTimer = setInterval(playChord, 2600);
+  } catch (_) {
+    stopAmbient();
   }
 }
 function updateAmbientVol(v) { if (ambientGain) ambientGain.gain.value = (v / 100) * 0.28; }
+
+// Avaliador aritmético puro (compatível com CSP estrita, sem eval/Function)
+function lumoSafeEvalMath(expr) {
+  const s = String(expr || '').replace(/\s+/g, '');
+  if (!s || s.length > 200 || !/^[\d+\-*/().%]+$/.test(s)) return NaN;
+  let i = 0;
+  function parseExpr() {
+    let val = parseTerm();
+    while (i < s.length && (s[i] === '+' || s[i] === '-')) {
+      const op = s[i++];
+      const rhs = parseTerm();
+      val = op === '+' ? val + rhs : val - rhs;
+    }
+    return val;
+  }
+  function parseTerm() {
+    let val = parsePow();
+    while (i < s.length && (s[i] === '*' || s[i] === '/' || s[i] === '%')) {
+      if (s[i] === '*' && s[i + 1] === '*') break;
+      const op = s[i++];
+      const rhs = parsePow();
+      if (op === '*') val *= rhs;
+      else if (op === '/') val = rhs === 0 ? NaN : val / rhs;
+      else val = rhs === 0 ? NaN : val % rhs;
+    }
+    return val;
+  }
+  function parsePow() {
+    const base = parseUnary();
+    if (s[i] === '*' && s[i + 1] === '*') {
+      i += 2;
+      return Math.pow(base, parsePow());
+    }
+    return base;
+  }
+  function parseUnary() {
+    if (s[i] === '+') { i++; return parseUnary(); }
+    if (s[i] === '-') { i++; return -parseUnary(); }
+    return parsePrimary();
+  }
+  function parsePrimary() {
+    if (s[i] === '(') {
+      i++;
+      const val = parseExpr();
+      if (s[i] !== ')') return NaN;
+      i++;
+      return val;
+    }
+    const start = i;
+    let dots = 0;
+    while (i < s.length && ((s[i] >= '0' && s[i] <= '9') || s[i] === '.')) {
+      if (s[i] === '.' && ++dots > 1) return NaN;
+      i++;
+    }
+    if (i === start) return NaN;
+    return Number(s.slice(start, i));
+  }
+  const res = parseExpr();
+  return i === s.length && Number.isFinite(res) ? res : NaN;
+}
+window.lumoSafeEvalMath = lumoSafeEvalMath;
 
 // === BARRA INTELIGENTE, KIT RÁPIDO, FOCO & BOLSO ===
 function fillCmd(prefix) { const inp = document.getElementById('quick-ai-input'); inp.value = prefix; inp.focus(); }
@@ -712,7 +784,7 @@ async function quickCommand(e) {
     const expr = raw.slice(1).trim().replace(/,/g, '.');
     if (/^[\d\s+\-*/().%]+$/.test(expr)) {
       try {
-        const res = Function('"use strict"; return (' + expr + ')')();
+        const res = lumoSafeEvalMath(expr);
         if (typeof res === 'number' && Number.isFinite(res)) {
           const out = Number.isInteger(res) ? String(res) : res.toFixed(2).replace('.', ',');
           if (invoke) await invoke('set_clipboard_text', { text: out });
@@ -769,10 +841,183 @@ async function pickScreenColor() {
     }
   } catch (_) {} finally { unlockBlur(); }
 }
+function lumoLocalQrSvgDataUrl(rawText) {
+  const bytes = Array.from(new TextEncoder().encode(String(rawText || '')));
+  if (!bytes.length) return '';
+  const SPECS = [
+    null,
+    [7, [19]], [10, [34]], [15, [55]], [20, [80]], [26, [108]],
+    [18, [68, 68]], [20, [78, 78]], [24, [97, 97]], [30, [116, 116]],
+    [18, [68, 68, 69, 69]]
+  ];
+  const ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+  let ver = 0;
+  for (let v = 1; v <= 10; v++) {
+    const cap = SPECS[v][1].reduce((a, b) => a + b, 0);
+    const cBits = v <= 9 ? 8 : 16;
+    if (4 + cBits + bytes.length * 8 <= cap * 8) { ver = v; break; }
+  }
+  if (!ver) return '';
+
+  const [ecLen, blockLens] = SPECS[ver];
+  const totalData = blockLens.reduce((a, b) => a + b, 0);
+  const bits = [];
+  const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+  pushBits(0b0100, 4);
+  pushBits(bytes.length, ver <= 9 ? 8 : 16);
+  for (const b of bytes) pushBits(b, 8);
+  const term = Math.min(4, totalData * 8 - bits.length);
+  for (let i = 0; i < term; i++) bits.push(0);
+  while (bits.length & 7) bits.push(0);
+
+  const dataCw = [];
+  for (let i = 0; i < bits.length; i += 8) {
+    let v = 0;
+    for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+    dataCw.push(v);
+  }
+  for (let p = 0; dataCw.length < totalData; p++) dataCw.push(p & 1 ? 0x11 : 0xec);
+
+  const exp = new Uint8Array(512), log = new Uint8Array(256);
+  for (let i = 0, x = 1; i < 255; i++) {
+    exp[i] = exp[i + 255] = x;
+    log[x] = i;
+    x <<= 1;
+    if (x & 0x100) x ^= 0x11d;
+  }
+  const mul = (a, b) => (a && b) ? exp[log[a] + log[b]] : 0;
+  let gen = [1];
+  for (let i = 0; i < ecLen; i++) {
+    const next = new Array(gen.length + 1).fill(0);
+    for (let j = 0; j < gen.length; j++) {
+      next[j] ^= gen[j];
+      next[j + 1] ^= mul(gen[j], exp[i]);
+    }
+    gen = next;
+  }
+
+  const dataBlocks = [], ecBlocks = [];
+  let off = 0;
+  for (const len of blockLens) {
+    const blk = dataCw.slice(off, off + len);
+    off += len;
+    dataBlocks.push(blk);
+    const rem = new Uint8Array(ecLen);
+    for (const byte of blk) {
+      const f = byte ^ rem[0];
+      rem.copyWithin(0, 1);
+      rem[ecLen - 1] = 0;
+      for (let j = 0; j < ecLen; j++) rem[j] ^= mul(gen[j + 1], f);
+    }
+    ecBlocks.push(rem);
+  }
+
+  const finalCw = [];
+  const maxD = Math.max(...blockLens);
+  for (let c = 0; c < maxD; c++) {
+    for (let b = 0; b < dataBlocks.length; b++) if (c < dataBlocks[b].length) finalCw.push(dataBlocks[b][c]);
+  }
+  for (let c = 0; c < ecLen; c++) {
+    for (let b = 0; b < ecBlocks.length; b++) finalCw.push(ecBlocks[b][c]);
+  }
+
+  const size = 17 + 4 * ver;
+  const grid = Array.from({ length: size }, () => new Uint8Array(size));
+  const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+  const setFunc = (r, c, dark) => {
+    if (r >= 0 && r < size && c >= 0 && c < size) { grid[r][c] = dark ? 1 : 0; isFunc[r][c] = 1; }
+  };
+  const drawFinder = (cr, cc) => {
+    for (let dy = -1; dy <= 7; dy++) {
+      for (let dx = -1; dx <= 7; dx++) {
+        const dark = dx >= 0 && dx <= 6 && dy >= 0 && dy <= 6 &&
+          (dx === 0 || dx === 6 || dy === 0 || dy === 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4));
+        setFunc(cr + dy, cc + dx, dark);
+      }
+    }
+  };
+  drawFinder(0, 0);
+  drawFinder(0, size - 7);
+  drawFinder(size - 7, 0);
+  for (let i = 8; i < size - 8; i++) { setFunc(6, i, (i & 1) === 0); setFunc(i, 6, (i & 1) === 0); }
+  for (const ar of ALIGN[ver]) {
+    for (const ac of ALIGN[ver]) {
+      if ((ar === 6 && ac === 6) || (ar === 6 && ac === size - 7) || (ar === size - 7 && ac === 6)) continue;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) setFunc(ar + dy, ac + dx, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+      }
+    }
+  }
+  setFunc(size - 8, 8, true);
+  for (let i = 0; i <= 8; i++) {
+    if (!isFunc[8][i]) setFunc(8, i, false);
+    if (!isFunc[i][8]) setFunc(i, 8, false);
+  }
+  for (let i = 0; i < 8; i++) {
+    setFunc(8, size - 1 - i, false);
+    if (i < 7) setFunc(size - 1 - i, 8, false);
+  }
+  if (ver >= 7) {
+    let vr = ver << 12;
+    for (let i = 17; i >= 12; i--) if (vr & (1 << i)) vr ^= (0x1f25 << (i - 12));
+    const vBits = (ver << 12) | vr;
+    for (let i = 0; i < 18; i++) {
+      const bit = ((vBits >> i) & 1) === 1;
+      const a = Math.floor(i / 3), b = (i % 3) + size - 11;
+      setFunc(a, b, bit);
+      setFunc(b, a, bit);
+    }
+  }
+
+  let bitIdx = 0, upward = true;
+  const totalBits = finalCw.length * 8;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let step = 0; step < size; step++) {
+      const r = upward ? (size - 1 - step) : step;
+      for (let dc = 0; dc < 2; dc++) {
+        const c = right - dc;
+        if (!isFunc[r][c]) {
+          const dark = bitIdx < totalBits ? (((finalCw[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1) === 1) : false;
+          grid[r][c] = dark ^ (((r + c) & 1) === 0 ? 1 : 0);
+          bitIdx++;
+        }
+      }
+    }
+    upward = !upward;
+  }
+
+  const fmt = 0x77c4; // EC Level L (01), Mask 0 (000) BCH(15,5) ^ 0x5412
+  const fBit = (i) => ((fmt >> i) & 1) === 1;
+  const tlCols = [0, 1, 2, 3, 4, 5, 7, 8];
+  for (let k = 0; k < 8; k++) grid[8][tlCols[k]] = fBit(14 - k) ? 1 : 0;
+  const tlRows = [7, 5, 4, 3, 2, 1, 0];
+  for (let k = 0; k < 7; k++) grid[tlRows[k]][8] = fBit(6 - k) ? 1 : 0;
+  for (let k = 0; k < 7; k++) grid[size - 1 - k][8] = fBit(14 - k) ? 1 : 0;
+  for (let k = 0; k < 8; k++) grid[8][size - 8 + k] = fBit(7 - k) ? 1 : 0;
+
+  let path = '';
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) if (grid[r][c]) path += `M${c + 4} ${r + 4}h1v1h-1z`;
+  }
+  const vb = size + 8;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vb} ${vb}" shape-rendering="crispEdges"><rect width="${vb}" height="${vb}" fill="#fff"/><path fill="#000" d="${path}"/></svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+window.lumoLocalQrSvgDataUrl = lumoLocalQrSvgDataUrl;
+
 function generateQR(e) {
-  e.preventDefault(); const val = document.getElementById('qr-input').value.trim(); if (!val) return;
-  document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=6&data=${encodeURIComponent(val)}`;
-  document.getElementById('qr-preview').classList.add('show'); hopPill(); playChirp(540, 820, 0.15);
+  e.preventDefault();
+  const val = document.getElementById('qr-input').value.trim();
+  if (!val) return;
+  const dataUrl = lumoLocalQrSvgDataUrl(val);
+  if (!dataUrl) {
+    say('Texto muito longo para QR local (máx. 270 caracteres).', 2800, true);
+    return;
+  }
+  document.getElementById('qr-img').src = dataUrl;
+  document.getElementById('qr-preview').classList.add('show');
+  hopPill(); playChirp(540, 820, 0.15);
 }
 async function qrFromClipboard() {
   if (!invoke) return; const txt = await invoke('get_clipboard_text');
@@ -934,7 +1179,7 @@ function formatSize(b) { return b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b
 function renderPocket() {
   document.getElementById('sub-bolso').textContent = pocketFiles.length ? `${pocketFiles.length} arquivo(s)` : 'JPG · WebP · PDF';
   const list = document.getElementById('pocket-list');
-  if (!pocketFiles.length) { list.innerHTML = '<div style="font-size:11.5px; color:var(--muted); text-align:center; margin-top:12px;">Salvos em <strong>Área de Trabalho\\Lumo_Arquivos</strong>.</div>'; return; }
+  if (!pocketFiles.length) { list.innerHTML = '<div style="font-size:11.5px; color:var(--muted); text-align:center; margin-top:12px;">Salvos em <strong>Área de Trabalho&#92;Lumo_Arquivos</strong>.</div>'; return; }
   list.innerHTML = '';
   pocketFiles.forEach((f, idx) => {
     const isImg = f.type.startsWith('image/');
@@ -1233,7 +1478,7 @@ async function checkForUpdates(silent = true) {
       if (canAutoNow) await installRealUpdate(true, newVer, false);
       else if (autoInstallUpdates) pendingAutoUpdate = newVer;
     } else if (!silent) {
-      document.getElementById('update-cfg-status').textContent = `Você já está na v${window.__lumoAppVersion || '4.2.6'} (mais recente)!`;
+      document.getElementById('update-cfg-status').textContent = `Você já está na v${window.__lumoAppVersion || '4.2.26'} (mais recente)!`;
     }
   } catch (err) {
     if (!silent) document.getElementById('update-cfg-status').textContent = 'Erro: ' + String(err).slice(0, 58);
@@ -1322,7 +1567,18 @@ function createPairCode() { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const 
 function renderMobileQR() {
   if (!syncToken) { syncToken = createPairCode(); localStorage.setItem('lumo_sync_token', syncToken); }
   const qrImg = document.getElementById('mob-qr-img');
-  if (qrImg) { qrImg.removeAttribute('src'); qrImg.alt = 'Use o código abaixo ou copie o link de pareamento'; qrImg.style.display = 'none'; }
+  if (qrImg) {
+    const pairUrl = 'https://vitorsilva010.github.io/Lumo/app/?pair=' + encodeURIComponent(syncToken);
+    const localSvg = lumoLocalQrSvgDataUrl(pairUrl);
+    if (localSvg) {
+      qrImg.src = localSvg;
+      qrImg.alt = 'QR Code local de pareamento';
+      qrImg.style.display = '';
+    } else {
+      qrImg.removeAttribute('src');
+      qrImg.style.display = 'none';
+    }
+  }
   document.getElementById('mob-token-text').textContent = syncToken;
 }
 async function copyMobileUrl() { const u = 'https://vitorsilva010.github.io/Lumo/app/?pair=' + encodeURIComponent(syncToken); if (invoke) await invoke('set_clipboard_text', { text: u }); say('Link copiado!', 2000, true); }
@@ -1449,20 +1705,33 @@ window.addEventListener('keydown', e => {
 // Backup leva só preferências/dados do usuário: nunca credenciais nem plano/licença
 // (plano vem da conta/licença; importar backup de outra pessoa não pode conceder Pro).
 const BACKUP_SKIP_KEY = /token|auth|secret|password|session|cookie|credential|license|(^|_)key(_|$)/i;
-const BACKUP_SKIP_EXACT = new Set(['lumo_pro', 'lumo_is_pro', 'lumo_plan', 'lumo_license_tier', 'lumo_pro_clip_hist', 'lumo_clips']);
+const BACKUP_SKIP_EXACT = new Set(['lumo_pro', 'lumo_is_pro', 'lumo_plan', 'lumo_license_tier', 'lumo_pro_clip_hist', 'lumo_clips', 'lumo_wp_boot']);
 const isBackupKey = (k) => k.startsWith('lumo') && !BACKUP_SKIP_KEY.test(k) && !BACKUP_SKIP_EXACT.has(k);
+function sanitizeBackupValue(k, v) {
+  if (k === 'lumo_stream_cfg_v1') {
+    try {
+      const obj = JSON.parse(v);
+      if (obj && typeof obj === 'object') {
+        delete obj.pixKey;
+        return JSON.stringify(obj);
+      }
+    } catch (_) {}
+  }
+  return v;
+}
 function exportLumoBackup() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k && isBackupKey(k)) data[k] = localStorage.getItem(k);
+    if (k && isBackupKey(k)) data[k] = sanitizeBackupValue(k, localStorage.getItem(k));
   }
   const blob = new Blob([JSON.stringify({ app: 'lumo', version: 1, data }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = 'lumo-backup.json';
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
   if (typeof say === 'function') say('Backup exportado! Guarde o arquivo lumo-backup.json.', 3000, true);
 }
 async function importLumoBackup(file) {
@@ -1473,7 +1742,7 @@ async function importLumoBackup(file) {
     for (const [k, v] of Object.entries(parsed.data)) {
       if (!isBackupKey(k) || typeof v !== 'string' || v.length > 200000) continue;
       if (k === 'lumo_colors') { try { const arr = JSON.parse(v); if (!Array.isArray(arr) || !arr.every(x => typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x))) continue; } catch (_) { continue; } }
-      localStorage.setItem(k, v);
+      localStorage.setItem(k, sanitizeBackupValue(k, v));
     }
     if (typeof say === 'function') say('Backup importado! Reinicie o Lumo para aplicar tudo.', 3400, true);
   } catch (_) {
@@ -1506,16 +1775,17 @@ setInterval(() => {
 }, 1000);
 
 setInterval(async () => {
-  if (!invoke || isShuttingDown || isHiddenInGame || (trayOnlyMode && !isExpanded && !isPro)) return;
+  if (!invoke || isShuttingDown || isHiddenInGame || window.lumoEcoMode || (trayOnlyMode && !isExpanded && !isPro)) return;
   try {
     const text = await invoke('get_clipboard_text');
     if (text && text !== lastClipSeen) {
-      const first = lastClipSeen === ''; lastClipSeen = text;
+      const first = lastClipSeen === '';
+      lastClipSeen = text;
       if (!first) analyzeClipHelp(text);
-      // histórico único: lumo-alive-pro (Kit Rápido)
+      window.dispatchEvent(new CustomEvent('lumo-clipboard-seen', { detail: text }));
     }
   } catch (_) {}
-}, 3500);
+}, 2800);
 
 setInterval(() => {
   if (isShuttingDown) return;
@@ -1589,7 +1859,7 @@ setInterval(() => {
 
 // Versão dinâmica puxada direto do binário Tauri (Cargo.toml)
 (async function syncDynamicAppVersion() {
-  window.__lumoAppVersion = '4.2.6'; // fallback; substituído por get_app_version
+  window.__lumoAppVersion = '4.2.26'; // fallback; substituído por get_app_version
   if (!invoke) return;
   try {
     const v = await invoke('get_app_version');

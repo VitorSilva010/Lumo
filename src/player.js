@@ -423,10 +423,12 @@
     if (typeof invoke !== 'function' || !invoke) return;
     if (typeof isShuttingDown !== 'undefined' && isShuttingDown) return;
     if ((internal.active && internal.playing) || (typeof activeAmbient !== 'undefined' && activeAmbient)) return;
+    if (window.LumoMusic?.getState && window.LumoMusic.getState()?.playing) return;
     if (typeof trayOnlyMode !== 'undefined' && trayOnlyMode && typeof isExpanded !== 'undefined' && !isExpanded) return;
 
     try {
       const info = await invoke('get_media_info');
+      if (window.LumoMusic?.getState && window.LumoMusic.getState()?.playing) return;
       if (info && info.title) {
         if (internal.active && !internal.playing) {
           if (!info.is_playing) return;

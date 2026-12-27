@@ -17,7 +17,15 @@
     };
   }
 
-  const API = boot.api || 'https://lumo-ai.sivavieiravitor.workers.dev';
+  const DEFAULT_API = 'https://lumo-ai.sivavieiravitor.workers.dev';
+  const ALLOWED_API_ORIGINS = new Set([DEFAULT_API]);
+  let API = DEFAULT_API;
+  try {
+    if (boot.api) {
+      const parsedApi = new URL(boot.api);
+      if (ALLOWED_API_ORIGINS.has(parsedApi.origin)) API = parsedApi.origin;
+    }
+  } catch (_) {}
   let wpSessionToken = '';
   const wpTokenReady = invoke
     ? invoke('get_session_token').then((t) => { wpSessionToken = typeof t === 'string' ? t.trim() : ''; }).catch(() => {})
@@ -26,7 +34,9 @@
   /* WP_AUTH_FETCH_INTERCEPTOR */
   window.fetch = async function wpAuthFetch(input, init = {}) {
     const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-    if (urlStr.startsWith(API)) {
+    let sameOrigin = false;
+    try { sameOrigin = new URL(urlStr, API).origin === API; } catch (_) {}
+    if (sameOrigin) {
       await wpTokenReady;
       const headers = new Headers(init.headers || (typeof input !== 'string' && input?.headers) || {});
       if (!headers.has('X-Lumo-Client')) headers.set('X-Lumo-Client', 'lumo-desktop-v1');
@@ -43,16 +53,21 @@
     { urls: 'stun:stun.cloudflare.com:3478' }
   ];
 
+  const isHexColor = (c) => /^#[0-9a-fA-F]{6}$/.test(c || '');
+  const safeHexColor = (c, fallback = '#f6b974') => (isHexColor(c) ? c : fallback);
+  // Cor do usuário já aplicada: dado inválido/ausente nunca reseta pro âmbar.
+  let currentThemeColor = safeHexColor(boot.color);
+
   // Aplica tema herdado do Lumo
   function applyTheme(color, surface) {
-    if (/^#[0-9a-fA-F]{6}$/.test(color || '')) {
-      document.documentElement.style.setProperty('--accent', color);
-      const r = parseInt(color.slice(1, 3), 16);
-      const g = parseInt(color.slice(3, 5), 16);
-      const b = parseInt(color.slice(5, 7), 16);
-      document.documentElement.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.14)`);
-      document.documentElement.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.42)`);
-    }
+    const safe = safeHexColor(color, currentThemeColor);
+    currentThemeColor = safe;
+    document.documentElement.style.setProperty('--accent', safe);
+    const r = parseInt(safe.slice(1, 3), 16);
+    const g = parseInt(safe.slice(3, 5), 16);
+    const b = parseInt(safe.slice(5, 7), 16);
+    document.documentElement.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.14)`);
+    document.documentElement.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.42)`);
     document.body.classList.remove('surface-light', 'surface-oled');
     if (surface === 'light') document.body.classList.add('surface-light');
     if (surface === 'oled') document.body.classList.add('surface-oled');
@@ -64,7 +79,7 @@
   let roomTitle = boot.title || `Sala ${roomCode}`;
   const myUid = boot.uid;
   const myName = boot.name;
-  const myColor = boot.color;
+  const myColor = safeHexColor(boot.color);
 
   let currentMode = 'screen';
   let isHost = false;
@@ -85,7 +100,7 @@
   let remotePresenterUid = '';
   let voiceVolume = 1.0;
 
-  // Map<peerUid, { pc, polite, makingOffer, ignoreOffer, voiceEl, analyser, speaking }>
+  // Map<peerUid, { pc, polite, makingOffer, ignoreOffer, voiceEl, analyser, speaking, pendingIce }>
   const peerConns = new Map();
   let audioCtx = null;
   let localSpeaking = false;
@@ -93,8 +108,10 @@
 
   // YouTube Sync
   let ytApiReady = false;
+  let ytPlayerReady = false;
   let ytPlayer = null;
   let currentYtId = '';
+  let pendingYtSync = null;
   let suppressYtUntil = 0;
 
   // Helpers
@@ -126,24 +143,24 @@
 
   // === FIGURINHAS SVG DO LUMO ===
   function pillBase(color, inner) {
-    const c = /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#f6b974';
+    const c = safeHexColor(color);
     return `<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="20" width="64" height="40" rx="20" fill="#10131e" stroke="${c}" stroke-width="3.2"/>${inner.replace(/__C__/g, c)}</svg>`;
   }
   const STICKERS = [
-    { id: 'popcorn', label: 'Pipoca', svg: (c) => `<svg viewBox="0 0 80 80" fill="none"><circle cx="30" cy="25" r="9" fill="#fef08a"/><circle cx="42" cy="21" r="10" fill="#fde047"/><circle cx="52" cy="26" r="8" fill="#fef08a"/><path d="M22 30h36l-5 38H27l-5-38Z" fill="#ef4444" stroke="${c||'#f6b974'}" stroke-width="2.5"/><path d="M33 30l2 38M47 30l-2 38" stroke="#fff" stroke-width="4" opacity="0.85"/></svg>` },
+    { id: 'popcorn', label: 'Pipoca', svg: (c) => { const sc = safeHexColor(c); return `<svg viewBox="0 0 80 80" fill="none"><circle cx="30" cy="25" r="9" fill="#fef08a"/><circle cx="42" cy="21" r="10" fill="#fde047"/><circle cx="52" cy="26" r="8" fill="#fef08a"/><path d="M22 30h36l-5 38H27l-5-38Z" fill="#ef4444" stroke="${sc}" stroke-width="2.5"/><path d="M33 30l2 38M47 30l-2 38" stroke="#fff" stroke-width="4" opacity="0.85"/></svg>`; } },
     { id: 'love', label: 'Amei', svg: (c) => pillBase(c, '<path d="M29 37c0-2.8-2.2-5-5-5s-5 2.2-5 5c0 4.8 5 7.8 5 7.8s5-3 5-7.8Z" fill="#fb7185"/><path d="M61 37c0-2.8-2.2-5-5-5s-5 2.2-5 5c0 4.8 5 7.8 5 7.8s5-3 5-7.8Z" fill="#fb7185"/><path d="M35 46c2.5 3 7.5 3 10 0" stroke="__C__" stroke-width="2.6" stroke-linecap="round"/>') },
     { id: 'laugh', label: 'Kkkk', svg: (c) => pillBase(c, '<path d="M23 36l6 4-6 4M57 36l-6 4 6 4" stroke="__C__" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 45c2.2 4.5 9.8 4.5 12 0Z" fill="__C__"/>') },
     { id: 'shock', label: 'Choquei', svg: (c) => pillBase(c, '<circle cx="28" cy="39" r="6.5" fill="__C__"/><circle cx="28" cy="39" r="2.4" fill="#10131e"/><circle cx="52" cy="39" r="6.5" fill="__C__"/><circle cx="52" cy="39" r="2.4" fill="#10131e"/><ellipse cx="40" cy="49" rx="3.5" ry="4.5" fill="__C__"/>') },
-    { id: 'fire', label: 'Hype', svg: (c) => `<svg viewBox="0 0 80 80" fill="none"><path d="M41 10c2 12-10 18-10 30 0 9 7 16 14 16 8 0 15-7 15-17 0-9-5-16-10-21 0 6-3 9-6 10 2-6 1-13-3-18Z" fill="#f97316"/><path d="M40 31c1 6-6 9-6 16 0 5 4 9 9 9 5 0 9-4 9-10 0-5-3-9-6-12 0 4-2 6-4 6 1-3 0-6-2-9Z" fill="#fde047"/></svg>` },
-    { id: 'gg', label: 'GG!', svg: (c) => `<svg viewBox="0 0 80 80" fill="none"><rect x="6" y="14" width="68" height="52" rx="18" fill="#10131e" stroke="${c||'#f6b974'}" stroke-width="3.2"/><text x="40" y="48" text-anchor="middle" fill="${c||'#f6b974'}" font-family="system-ui,sans-serif" font-weight="900" font-size="27">GG!</text></svg>` },
+    { id: 'fire', label: 'Hype', svg: () => `<svg viewBox="0 0 80 80" fill="none"><path d="M41 10c2 12-10 18-10 30 0 9 7 16 14 16 8 0 15-7 15-17 0-9-5-16-10-21 0 6-3 9-6 10 2-6 1-13-3-18Z" fill="#f97316"/><path d="M40 31c1 6-6 9-6 16 0 5 4 9 9 9 5 0 9-4 9-10 0-5-3-9-6-12 0 4-2 6-4 6 1-3 0-6-2-9Z" fill="#fde047"/></svg>` },
+    { id: 'gg', label: 'GG!', svg: (c) => { const sc = safeHexColor(c); return `<svg viewBox="0 0 80 80" fill="none"><rect x="6" y="14" width="68" height="52" rx="18" fill="#10131e" stroke="${sc}" stroke-width="3.2"/><text x="40" y="48" text-anchor="middle" fill="${sc}" font-family="system-ui,sans-serif" font-weight="900" font-size="27">GG!</text></svg>`; } },
     { id: 'sleep', label: 'Sono', svg: (c) => pillBase(c, '<path d="M22 41c2.5 3 7.5 3 10 0M48 41c2.5 3 7.5 3 10 0" stroke="__C__" stroke-width="3" stroke-linecap="round"/><text x="54" y="17" fill="__C__" font-family="system-ui" font-weight="800" font-size="13">Zz</text>') },
-    { id: 'coffee', label: 'Café', svg: (c) => `<svg viewBox="0 0 80 80" fill="none"><path d="M20 28h34v22a14 14 0 0 1-14 14h-6a14 14 0 0 1-14-14V28Z" fill="#10131e" stroke="${c||'#f6b974'}" stroke-width="3"/><path d="M54 33h6a6 6 0 0 1 0 12h-6" stroke="${c||'#f6b974'}" stroke-width="3" stroke-linecap="round"/></svg>` },
+    { id: 'coffee', label: 'Café', svg: (c) => { const sc = safeHexColor(c); return `<svg viewBox="0 0 80 80" fill="none"><path d="M20 28h34v22a14 14 0 0 1-14 14h-6a14 14 0 0 1-14-14V28Z" fill="#10131e" stroke="${sc}" stroke-width="3"/><path d="M54 33h6a6 6 0 0 1 0 12h-6" stroke="${sc}" stroke-width="3" stroke-linecap="round"/></svg>`; } },
     { id: 'angry', label: 'Brabo', svg: (c) => pillBase(c, '<path d="M22 33l10 4M58 33l-10 4" stroke="#f87171" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="42" r="4" fill="#f87171"/><circle cx="52" cy="42" r="4" fill="#f87171"/>') },
     { id: 'crown', label: 'Lenda', svg: (c) => pillBase(c, '<path d="M26 20l4-10 10 6 10-6 4 10H26Z" fill="#fbbf24"/><circle cx="29" cy="40" r="4.5" fill="__C__"/><circle cx="51" cy="40" r="4.5" fill="__C__"/>') },
-    { id: 'star', label: 'Brilhou', svg: (c) => `<svg viewBox="0 0 80 80" fill="none"><path d="M40 10l7.5 18.5L67 31l-15 13 4.5 19.5L40 53 23.5 63.5 28 44 13 31l19.5-2.5L40 10Z" fill="${c||'#f6b974'}" stroke="#fff" stroke-width="2"/></svg>` },
+    { id: 'star', label: 'Brilhou', svg: (c) => { const sc = safeHexColor(c); return `<svg viewBox="0 0 80 80" fill="none"><path d="M40 10l7.5 18.5L67 31l-15 13 4.5 19.5L40 53 23.5 63.5 28 44 13 31l19.5-2.5L40 10Z" fill="${sc}" stroke="#fff" stroke-width="2"/></svg>`; } },
     { id: 'wave', label: 'Salve!', svg: (c) => pillBase(c, '<circle cx="29" cy="39" r="4.5" fill="__C__"/><circle cx="51" cy="39" r="4.5" fill="__C__"/><path d="M35 47c2 2.6 8 2.6 10 0" stroke="__C__" stroke-width="2.6" stroke-linecap="round"/>') }
   ];
-  const renderSticker = (id, col) => (STICKERS.find((s) => s.id === id) || STICKERS[0]).svg(/^#[0-9a-fA-F]{6}$/.test(col || '') ? col : '#f6b974');
+  const renderSticker = (id, col) => (STICKERS.find((s) => s.id === id) || STICKERS[0]).svg(safeHexColor(col));
 
   // === AUDIO ANALYSER (DETECTA QUEM ESTÁ FALANDO) ===
   function createAnalyser(stream) {
@@ -159,24 +176,32 @@
       return null;
     }
   }
+  const analyserBuf = new Uint8Array(128);
   function isAnalyserActive(an) {
     if (!an) return false;
-    const arr = new Uint8Array(an.frequencyBinCount);
-    an.getByteFrequencyData(arr);
+    const buf = an.frequencyBinCount === analyserBuf.length ? analyserBuf : new Uint8Array(an.frequencyBinCount);
+    an.getByteFrequencyData(buf);
     let sum = 0;
-    for (let i = 0; i < arr.length; i++) sum += arr[i];
-    return (sum / arr.length) > 14;
+    for (let i = 0; i < buf.length; i++) sum += buf[i];
+    return (sum / buf.length) > 14;
   }
-  const speakingTimer = setInterval(() => {
-    let changed = false;
-    const myNow = micEnabled && isAnalyserActive(localAnalyser);
-    if (myNow !== localSpeaking) { localSpeaking = myNow; changed = true; }
-    for (const st of peerConns.values()) {
-      const sp = !deafened && isAnalyserActive(st.analyser);
-      if (sp !== st.speaking) { st.speaking = sp; changed = true; }
-    }
-    if (changed) renderPeers();
-  }, 220);
+  let speakingTimer = 0;
+  function startSpeakingMonitor() {
+    clearInterval(speakingTimer);
+    speakingTimer = setInterval(() => {
+      if (document.hidden) return;
+      if (!micEnabled && !peerConns.size) return;
+      let changed = false;
+      const myNow = micEnabled && isAnalyserActive(localAnalyser);
+      if (myNow !== localSpeaking) { localSpeaking = myNow; changed = true; }
+      for (const st of peerConns.values()) {
+        const sp = !deafened && isAnalyserActive(st.analyser);
+        if (sp !== st.speaking) { st.speaking = sp; changed = true; }
+      }
+      if (changed) renderPeers();
+    }, 220);
+  }
+  startSpeakingMonitor();
 
   // === SINALIZAÇÃO & WEBRTC P2P (PERFECT NEGOTIATION) ===
   async function sendSignal(toUid, kind, payload) {
@@ -201,7 +226,8 @@
       ignoreOffer: false,
       voiceEl: null,
       analyser: null,
-      speaking: false
+      speaking: false,
+      pendingIce: []
     };
     peerConns.set(peerUid, st);
 
@@ -254,6 +280,14 @@
     return st;
   }
 
+  async function flushPendingIce(st) {
+    if (!st.pc.remoteDescription || !st.pendingIce.length) return;
+    const queued = st.pendingIce.splice(0);
+    for (const cand of queued) {
+      try { await st.pc.addIceCandidate(cand); } catch (_) {}
+    }
+  }
+
   async function handleIncomingSignal(sig) {
     const st = ensurePeerConn(sig.from_uid);
     if (!st) return;
@@ -275,12 +309,17 @@
         } else {
           await pc.setRemoteDescription(desc);
         }
+        await flushPendingIce(st);
         if (desc.type === 'offer') {
           await pc.setLocalDescription();
           await sendSignal(sig.from_uid, 'answer', pc.localDescription);
         }
       } else if (sig.kind === 'ice') {
-        try { await pc.addIceCandidate(payload); } catch (_) {}
+        if (pc.remoteDescription) {
+          try { await pc.addIceCandidate(payload); } catch (_) {}
+        } else if (st.pendingIce.length < 40) {
+          st.pendingIce.push(payload);
+        }
       }
     } catch (_) {}
   }
@@ -470,23 +509,42 @@
   }
   window.onYouTubeIframeAPIReady = () => {
     ytApiReady = true;
-    if (currentYtId) ensureYtPlayer(currentYtId, false, 0);
+    if (pendingYtSync) {
+      const p = pendingYtSync;
+      pendingYtSync = null;
+      ensureYtPlayer(p.videoId, p.playing, p.startSec);
+    } else if (currentYtId) {
+      ensureYtPlayer(currentYtId, false, 0);
+    }
   };
 
   function ensureYtPlayer(videoId, playing, startSec) {
     currentYtId = videoId;
     document.getElementById('wp-yt-empty').classList.add('hidden');
     loadYtApi();
-    if (!ytApiReady || !window.YT?.Player) return;
+    if (!ytApiReady || !window.YT?.Player) {
+      pendingYtSync = { videoId, playing, startSec };
+      return;
+    }
 
     suppressYtUntil = Date.now() + 1800;
     if (!ytPlayer) {
+      ytPlayerReady = false;
+      pendingYtSync = { videoId, playing, startSec };
       ytPlayer = new YT.Player('wp-yt-player', {
         width: '100%',
         height: '100%',
         videoId,
         playerVars: { autoplay: playing ? 1 : 0, rel: 0, modestbranding: 1, start: Math.floor(startSec || 0) },
         events: {
+          onReady: () => {
+            ytPlayerReady = true;
+            if (pendingYtSync) {
+              const p = pendingYtSync;
+              pendingYtSync = null;
+              ensureYtPlayer(p.videoId, p.playing, p.startSec);
+            }
+          },
           onStateChange: (ev) => {
             if (Date.now() < suppressYtUntil) return;
             if (ev.data === YT.PlayerState.PLAYING || ev.data === YT.PlayerState.PAUSED) {
@@ -496,17 +554,19 @@
           }
         }
       });
+    } else if (!ytPlayerReady) {
+      pendingYtSync = { videoId, playing, startSec };
     } else {
       const curUrl = ytPlayer.getVideoData?.()?.video_id || '';
       if (curUrl !== videoId) {
-        ytPlayer.loadVideoById({ videoId, startSeconds: startSec || 0 });
-        if (!playing) setTimeout(() => ytPlayer.pauseVideo?.(), 600);
+        ytPlayer.loadVideoById?.({ videoId, startSeconds: startSec || 0 });
+        if (!playing) setTimeout(() => ytPlayer?.pauseVideo?.(), 600);
       } else {
         const curT = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
-        if (Math.abs(curT - startSec) > 2.4) ytPlayer.seekTo(startSec, true);
+        if (Math.abs(curT - startSec) > 2.4) ytPlayer.seekTo?.(startSec, true);
         const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
-        if (playing && st !== YT.PlayerState.PLAYING) ytPlayer.playVideo();
-        if (!playing && st === YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
+        if (playing && st !== YT.PlayerState.PLAYING) ytPlayer.playVideo?.();
+        if (!playing && st === YT.PlayerState.PLAYING) ytPlayer.pauseVideo?.();
       }
     }
   }
@@ -663,10 +723,11 @@
   // === LOOP DE SINCRONIZAÇÃO (/party/sync) ===
   async function pollSync() {
     if (!roomCode || syncInFlight) return;
+    const reqRoom = roomCode;
     syncInFlight = true;
     try {
       const qs = new URLSearchParams({
-        code: roomCode,
+        code: reqRoom,
         uid: myUid,
         name: myName,
         color: myColor,
@@ -677,10 +738,11 @@
       });
       const res = await fetch(`${API}/party/sync?${qs.toString()}`, { signal: AbortSignal.timeout(7000) });
       const data = await res.json().catch(() => ({}));
+      if (reqRoom !== roomCode) { syncInFlight = false; return; }
       if (!res.ok || !data.ok) {
         if (res.status === 404) {
           showToast('Esta sala foi encerrada.', 2400);
-          removeFromRecents(roomCode);
+          removeFromRecents(reqRoom);
           syncInFlight = false;
           setTimeout(() => leaveRoom(true, false), 1100);
           return;
@@ -721,21 +783,24 @@
         await handleIncomingSignal(s);
       }
 
-      // Processa mensagens novas do chat
+      // Processa mensagens novas do chat (preserva kind=queue separadamente do corte de 90)
       const msgs = Array.isArray(data.messages) ? data.messages : [];
       if (msgs.length) {
         for (const m of msgs) {
           if (m.id > lastMsgId) lastMsgId = m.id;
           if (!chatMsgs.some((x) => x.id === m.id)) chatMsgs.push(m);
         }
-        if (chatMsgs.length > 90) chatMsgs = chatMsgs.slice(-90);
+        const qKeep = chatMsgs.filter((m) => m.kind === 'queue');
+        const regular = chatMsgs.filter((m) => m.kind !== 'queue').slice(-90);
+        chatMsgs = qKeep.concat(regular).sort((a, b) => (a.id || 0) - (b.id || 0));
         renderChat();
       }
 
       // Fila do modo cinema, reconstruída das mensagens kind=queue
       const qMsgs = chatMsgs.filter((m) => m.kind === 'queue');
-      if (qMsgs.length !== window._wpQueueSeen) {
-        window._wpQueueSeen = qMsgs.length;
+      const qSig = qMsgs.length ? `${qMsgs.length}:${qMsgs[qMsgs.length - 1].id || 0}` : '0';
+      if (qSig !== window._wpQueueSeen) {
+        window._wpQueueSeen = qSig;
         const q = [];
         for (const m of qMsgs) {
           try {
@@ -750,15 +815,20 @@
         if (box) box.textContent = q.length ? '🎬 Fila: ' + q.map((id, i) => (i + 1) + '. youtu.be/' + id).join('  ·  ') : '';
       }
 
-      // Sincroniza modo YouTube caso alguém tenha carregado um vídeo
+      // Sincroniza modo YouTube / Screen
       if (data.room && data.room.mode === 'youtube' && data.room.yt_id) {
         if (currentMode !== 'youtube') setModeUI('youtube', false);
         const elapsed = data.room.yt_playing ? Math.max(0, ((data.now || Date.now()) - (data.room.yt_updated_at || Date.now())) / 1000) : 0;
         const targetTime = (Number(data.room.yt_time) || 0) + elapsed;
         ensureYtPlayer(data.room.yt_id, Boolean(data.room.yt_playing), targetTime);
+      } else if (data.room && data.room.mode === 'screen' && currentMode === 'youtube') {
+        if (ytPlayer && ytPlayerReady) { try { ytPlayer.pauseVideo?.(); } catch (_) {} }
+        setModeUI('screen', false);
       }
     } catch (_) {
-      document.getElementById('wp-conn-status').textContent = 'Sem sinal · tentando reconectar...';
+      if (reqRoom === roomCode) {
+        document.getElementById('wp-conn-status').textContent = 'Sem sinal · tentando reconectar...';
+      }
     }
     syncInFlight = false;
   }
@@ -787,6 +857,15 @@
     if (localMicStream) {
       for (const t of localMicStream.getTracks()) t.stop();
       localMicStream = null;
+    }
+    micEnabled = false;
+    localAnalyser = null;
+    localSpeaking = false;
+    const micBtn = document.getElementById('wp-mic-btn');
+    if (micBtn) {
+      micBtn.classList.remove('active');
+      const sp = micBtn.querySelector('span');
+      if (sp) sp.textContent = 'Mic OFF';
     }
     for (const uid of Array.from(peerConns.keys())) closePeer(uid);
     if (roomCode) {
@@ -944,12 +1023,22 @@
         if (next && next.code && next.code !== roomCode) {
           await leaveRoom(false, false);
           hasLeft = false;
+          isHost = false;
           roomCode = next.code;
           roomTitle = next.title || `Sala ${roomCode}`;
           lastSigId = 0; lastMsgId = 0; chatMsgs = []; peers = [];
+          currentYtId = ''; pendingYtSync = null;
+          window._wpQueue = []; window._wpQueueSeen = '';
+          const qBox = document.getElementById('wp-queue');
+          if (qBox) qBox.textContent = '';
+          const closeBtn = document.getElementById('wp-close-room-btn');
+          if (closeBtn) closeBtn.style.display = 'none';
+          if (ytPlayer && ytPlayerReady) { try { ytPlayer.pauseVideo?.(); } catch (_) {} }
+          setModeUI('screen', false);
           document.getElementById('wp-room-code').textContent = roomCode;
           document.getElementById('wp-room-title').textContent = roomTitle;
           renderChat(); renderPeers();
+          startSpeakingMonitor();
           pollSync();
           syncTimer = setInterval(pollSync, 1800);
         }

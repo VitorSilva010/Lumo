@@ -246,6 +246,11 @@ body.collapsed .sb-shell { display: none; }
   font-size: 12px;
   line-height: 1.4;
   word-break: break-word;
+  animation: sbMsgIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sbMsgIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .sb-msg b {
   font-size: 11px;
@@ -264,8 +269,20 @@ body.collapsed .sb-shell { display: none; }
   background: rgba(255, 255, 255, 0.035);
   cursor: pointer;
   font-size: 14px;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, background-color 0.16s ease;
 }
 .sb-reactions button:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
+  transform: translateY(-1px);
+}
+.sb-reactions button:active {
+  transform: scale(0.94);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
