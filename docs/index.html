@@ -264,6 +264,13 @@
     @media (max-width: 980px) {
       .pricing-grid.three { grid-template-columns: 1fr; }
     }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -635,40 +642,79 @@
         if (sk !== 'default') pill.classList.add('skin-' + sk);
       });
 
+      const reduceMql = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+      let rafId = 0;
+      let inView = true;
+      let cachedCol = '#f6b974';
+      let lastColRead = 0;
+
+      function refreshAccent(force) {
+        const now = performance.now();
+        if (!force && now - lastColRead < 400) return cachedCol;
+        lastColRead = now;
+        cachedCol = getComputedStyle(pill).getPropertyValue('--accent').trim() || '#f6b974';
+        return cachedCol;
+      }
+
+      function stopLoop() {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      }
+
+      function syncLoop() {
+        const shouldRun = playing && inView && !document.hidden && !reduceMql?.matches;
+        if (shouldRun && !rafId) {
+          refreshAccent(true);
+          rafId = requestAnimationFrame(loop);
+        } else if (!shouldRun) {
+          stopLoop();
+          ctx.clearRect(0, 0, pill.clientWidth, pill.clientHeight);
+        }
+      }
+
+      if (typeof IntersectionObserver !== 'undefined') {
+        new IntersectionObserver((entries) => {
+          inView = Boolean(entries[0]?.isIntersecting);
+          syncLoop();
+        }, { threshold: 0.05 }).observe(pill);
+      }
+      document.addEventListener('visibilitychange', syncLoop);
+      reduceMql?.addEventListener?.('change', syncLoop);
+
       musicBtn?.addEventListener('click', () => {
         playing = !playing;
         pill.classList.toggle('playing', playing);
         musicBtn.classList.toggle('active', playing);
         karaoke?.classList.toggle('show', playing);
         if (musicLbl) musicLbl.textContent = playing ? 'Ondas: Ativo' : 'Ondas: Pausado';
+        syncLoop();
       });
 
       function loop() {
+        rafId = 0;
+        if (!playing || !inView || document.hidden || reduceMql?.matches) return;
         const w = pill.clientWidth;
         const h = pill.clientHeight;
         ctx.clearRect(0, 0, w, h);
-        if (playing) {
-          phase += 0.055;
-          const col = getComputedStyle(pill).getPropertyValue('--accent').trim() || '#f6b974';
-          [false, true].forEach((isTop) => {
-            const baseY = isTop ? 9 : h - 9;
-            const dir = isTop ? 1 : -1;
-            ctx.beginPath();
-            for (let x = 0; x <= w; x += 3) {
-              const env = Math.sin((x / w) * Math.PI);
-              const y = baseY + dir * Math.sin(x * 0.05 + phase * (isTop ? -1 : 1)) * Math.cos(x * 0.02 + phase * 0.5) * 6.5 * env;
-              if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-            }
-            ctx.strokeStyle = col;
-            ctx.lineWidth = 1.8;
-            ctx.globalAlpha = 0.65;
-            ctx.stroke();
-          });
-          ctx.globalAlpha = 1;
-        }
-        requestAnimationFrame(loop);
+        phase += 0.055;
+        const col = refreshAccent(false);
+        [false, true].forEach((isTop) => {
+          const baseY = isTop ? 9 : h - 9;
+          const dir = isTop ? 1 : -1;
+          ctx.beginPath();
+          for (let x = 0; x <= w; x += 3) {
+            const env = Math.sin((x / w) * Math.PI);
+            const y = baseY + dir * Math.sin(x * 0.05 + phase * (isTop ? -1 : 1)) * Math.cos(x * 0.02 + phase * 0.5) * 6.5 * env;
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.8;
+          ctx.globalAlpha = 0.65;
+          ctx.stroke();
+        });
+        ctx.globalAlpha = 1;
+        rafId = requestAnimationFrame(loop);
       }
-      requestAnimationFrame(loop);
+      syncLoop();
     })();
 
     (function initBillingToggle() {

@@ -65,8 +65,10 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  const reduceMotionMql = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
   function readAccent(now) {
-    if (now - lastColorRead < 120) return accentColor;
+    if (now - lastColorRead < 500) return accentColor;
     lastColorRead = now;
     const c = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     if (c) accentColor = c;
@@ -77,6 +79,7 @@
     if (mode === 'off') return true;
     if (document.hidden) return true;
     if (window.lumoEcoMode) return true;
+    if (reduceMotionMql?.matches) return true;
     if (document.body.classList.contains('lumo-eco') || document.body.classList.contains('reduced-motion')) return true;
     if (typeof isHiddenInGame !== 'undefined' && isHiddenInGame) return true;
     return false;
