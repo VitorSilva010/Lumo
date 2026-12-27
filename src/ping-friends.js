@@ -193,7 +193,7 @@
   function formatBodyWithLinks(text) {
     const safe = esc(text);
     return safe.replace(/(https?:\/\/[^\s<]+)/gi, (url) =>
-      `<a class="pf-msg-link" href="#" onclick="event.stopPropagation(); event.preventDefault(); if(typeof invoke==='function') invoke('open_external_url',{url:'${url.replace(/&#39;/g, '%27').replace(/&quot;/g, '%22').replace(/\\/g, '%5C')}'});">${url}</a>`
+      `<a class="pf-msg-link" href="${url}" rel="noopener noreferrer">${url}</a>`
     );
   }
   function renderBodyHtml(body) {
@@ -999,6 +999,15 @@
       return false;
     },
     syncProfile() {
+      let nextUid = localStorage.getItem('lumo_ping_uid') || '';
+      if (!nextUid) {
+        nextUid = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+        localStorage.setItem('lumo_ping_uid', nextUid);
+      }
+      myUid = nextUid;
+      myTag = localStorage.getItem('lumo_ping_tag') || '';
+      lastFriendsRenderSig = '';
+      renderFriendsPane();
       sendHeartbeat().then(pollFriends);
     },
     setTab(tab) {
@@ -1163,6 +1172,7 @@
   let tickCount = 0;
   let lastTickAt = 0;
   function onClockTick() {
+    if (typeof isShuttingDown !== 'undefined' && isShuttingDown) return;
     lastTickAt = Date.now();
     tickCount++;
     // Lista de amigos a cada 10s basta; DM aberta e Jam seguem em 2s.
@@ -1178,20 +1188,51 @@
     const ensureFallback = () => {
       if (!fallbackInterval) fallbackInterval = setInterval(onClockTick, 2000);
     };
+    let blobUrl = '';
     try {
       const code = 'setInterval(() => postMessage(1), 2000);';
       const blob = new Blob([code], { type: 'application/javascript' });
-      const worker = new Worker(URL.createObjectURL(blob));
+      blobUrl = URL.createObjectURL(blob);
+      const worker = new Worker(blobUrl);
       worker.onmessage = onClockTick;
       worker.onerror = ensureFallback;
     } catch (_) {
       ensureFallback();
+    } finally {
+      if (blobUrl) setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
     }
     // Watchdog: se o Worker ficar parado por mais de 3.5s, força tick
     setInterval(() => {
+      if (typeof isShuttingDown !== 'undefined' && isShuttingDown) return;
       if (Date.now() - lastTickAt > 3500) onClockTick();
     }, 3500);
   }
+
+  document.addEventListener('click', (ev) => {
+    const link = ev.target?.closest?.('a.pf-msg-link');
+    if (!link) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const href = (link.getAttribute('href') || '').trim();
+    if (!/^https?:\/\/\S+$/i.test(href)) return;
+    if (typeof invoke === 'function') {
+      invoke('open_external_url', { url: href }).catch(() => window.open(href, '_blank', 'noopener,noreferrer'));
+    } else {
+      window.open(href, '_blank', 'noopener,noreferrer');
+    }
+  });
+
+  window.addEventListener('lumo-account-changed', (ev) => {
+    if (ev?.detail?.deleted) {
+      friends = [];
+      requests = [];
+      activeFriend = null;
+      dmMsgs = [];
+      dmSeen.clear();
+      readMap = {};
+    }
+    window.LumoFriends?.syncProfile?.();
+  });
 
   window.addEventListener('focus', () => { pollFriends(); if (activeFriend) pollActiveDm(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { pollFriends(); if (activeFriend) pollActiveDm(); } });

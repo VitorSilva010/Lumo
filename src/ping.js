@@ -404,9 +404,21 @@
 
   function copyPingCode() {
     if (!currentRoom) return;
+    if (typeof invoke === 'function') invoke('set_clipboard_text', { text: currentRoom }).catch(() => {});
     navigator.clipboard?.writeText(currentRoom).catch(() => {});
     if (typeof say === 'function') say(`Código ${currentRoom} copiado! Mande pro seu amigo.`, 2600, true);
   }
+
+  window.addEventListener('lumo-account-changed', (ev) => {
+    let nextId = localStorage.getItem('lumo_ping_uid') || '';
+    if (!nextId) {
+      nextId = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      localStorage.setItem('lumo_ping_uid', nextId);
+    }
+    myId = nextId;
+    if (ev?.detail?.deleted && currentRoom) leavePingRoom();
+    else renderFeed();
+  });
 
   function leavePingRoom() {
     currentRoom = '';

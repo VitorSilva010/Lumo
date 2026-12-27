@@ -268,19 +268,37 @@
     if (typeof invoke === 'function') invoke('open_external_url', { url }).catch(() => window.open(url, '_blank', 'noopener'));
     else window.open(url, '_blank', 'noopener');
   }
-  function downloadCloudPocketItem(id) {
+  async function downloadCloudPocketItem(id) {
     const it = items.find((x) => x.id === id);
     if (!it) return;
-    // Arquivo do Bolso é data URL (FileReader), blob ou link http(s); nada de javascript:/file:.
-    const href = String(it.content || '');
-    if (!/^(data:|blob:|https?:\/\/)/i.test(href)) {
-      if (typeof say === 'function') say('Esse arquivo do Bolso não pôde ser baixado com segurança.', 2800, true);
+    const href = String(it.content || '').trim();
+    const safeName = String(it.name || 'arquivo').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').slice(0, 120) || 'arquivo';
+    if (/^https?:\/\/\S+$/i.test(href)) {
+      if (typeof invoke === 'function') invoke('open_external_url', { url: href }).catch(() => window.open(href, '_blank', 'noopener,noreferrer'));
+      else window.open(href, '_blank', 'noopener,noreferrer');
       return;
     }
-    const a = document.createElement('a');
-    a.href = href;
-    a.download = it.name || 'arquivo';
-    a.click();
+    if (/^data:/i.test(href)) {
+      try {
+        const res = await fetch(href);
+        const buf = await res.arrayBuffer();
+        const blobUrl = URL.createObjectURL(new Blob([buf], { type: 'application/octet-stream' }));
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = safeName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+        return;
+      } catch (_) {}
+    }
+    if (/^blob:/i.test(href)) {
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = safeName;
+      a.click();
+      return;
+    }
+    if (typeof say === 'function') say('Esse arquivo do Bolso não pôde ser baixado com segurança.', 2800, true);
   }
   async function deleteCloudPocketItem(id) {
     const token = getToken();

@@ -46,7 +46,7 @@
       try { await navigator.clipboard.writeText('Minha playlist no Lumo:\n' + list); if (typeof say === 'function') say('Lista copiada! Cole onde quiser compartilhar.', 3000, true); } catch (_) {}
     };
     const box = document.getElementById('ld-list');
-    if (window.LumoAccount?.getToken && window.LumoAccount.getToken()) {
+    if (window.LumoAccount?.isLoggedIn && window.LumoAccount.isLoggedIn()) {
       refresh();
     } else if (box) {
       box.innerHTML = '<span style="color:var(--muted)">Toque em Atualizar lista após entrar na Conta Lumo.</span>';
