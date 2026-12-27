@@ -2527,23 +2527,23 @@ body.surface-light .hud-mode-btn.active-btn {
   to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-/* Remove o repintura infinita de box-shadow (pillBreath) que pesava na GPU */
+/* Remove a repintura infinita de box-shadow (pillBreath) que pesava na GPU */
 #lumo-pill {
-  animation: pillBoot 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1 !important;
+  animation: pillBoot 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1;
   will-change: transform;
 }
 #lumo-pill.hop {
-  animation: hopBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  animation: hopBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 #lumo-pill.gulp {
-  animation: pillGulp 0.52s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  animation: pillGulp 0.52s cubic-bezier(0.22, 1, 0.36, 1);
 }
 #lumo-pill.wake-stretch {
-  animation: wakeStretch 0.5s cubic-bezier(0.22, 1.3, 0.36, 1) !important;
+  animation: wakeStretch 0.5s cubic-bezier(0.22, 1.3, 0.36, 1);
 }
 #lumo-pill.thinking,
 #lumo-pill.ai-working {
-  animation: pillAuraPulse 1.4s ease-in-out infinite alternate !important;
+  animation: pillAuraPulse 1.4s ease-in-out infinite alternate;
 }
 
 /* Botões e listas de Mídia & Som Ambiente mais fluidos */
