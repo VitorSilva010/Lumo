@@ -160,5 +160,187 @@ test('Nenhum padrão de segredo privado hardcoded no código', () => {
   }
 });
 
+// 9. Gerador de QR Code 100% local e offline (zero vazamento para api.qrserver.com)
+test('lumoLocalQrSvgDataUrl gera SVG ISO-18004 decodificável round-trip (v1, v4, v6, v7) sem api.qrserver.com', () => {
+  for (const rel of jsFiles) {
+    const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(txt.includes('api.qrserver.com'), false, `Vazamento externo api.qrserver.com ainda presente em ${rel}`);
+  }
+  const appCode = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
+  const m = appCode.match(/function lumoLocalQrSvgDataUrl\(rawText\) \{[\s\S]*?\n\}/);
+  assert.ok(m, 'lumoLocalQrSvgDataUrl não encontrada em src/app.js');
+  const ctx = { TextEncoder };
+  vm.runInNewContext(`${m[0]}; this.qr = lumoLocalQrSvgDataUrl;`, ctx);
+  assert.equal(ctx.qr(''), '');
+  assert.equal(ctx.qr('X'.repeat(300)), '', 'Texto acima do limite local (271 bytes) deve retornar vazio');
+
+  // Decodificador round-trip independente a partir do SVG gerado + verificação de síndromes Reed-Solomon = 0
+  const SPECS = [null, [7,[19]], [10,[34]], [15,[55]], [20,[80]], [26,[108]], [18,[68,68]], [20,[78,78]]];
+  const ALIGN = [null, [], [6,18], [6,22], [6,26], [6,30], [6,34], [6,22,38]];
+  const exp = new Uint8Array(512), log = new Uint8Array(256);
+  for (let i = 0, x = 1; i < 255; i++) { exp[i] = exp[i + 255] = x; log[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+  const mul = (a, b) => (a && b) ? exp[log[a] + log[b]] : 0;
+
+  function decodeQrSvg(dataUrl) {
+    assert.ok(dataUrl.startsWith('data:image/svg+xml;utf8,'));
+    const svg = decodeURIComponent(dataUrl.slice('data:image/svg+xml;utf8,'.length));
+    const vb = Number(svg.match(/viewBox="0 0 (\d+) \1"/)[1]);
+    const size = vb - 8;
+    const ver = (size - 17) / 4;
+    const mat = Array.from({ length: size }, () => new Uint8Array(size));
+    for (const pm of svg.matchAll(/M(\d+) (\d+)h1v1h-1z/g)) {
+      mat[Number(pm[2]) - 4][Number(pm[1]) - 4] = 1;
+    }
+    // Verifica format word (0x77c4) nas duas cópias
+    const tlCols = [0, 1, 2, 3, 4, 5, 7, 8], tlRows = [7, 5, 4, 3, 2, 1, 0];
+    let fmt1 = 0, fmt2 = 0;
+    for (let k = 0; k < 8; k++) fmt1 = (fmt1 << 1) | mat[8][tlCols[k]];
+    for (let k = 0; k < 7; k++) fmt1 = (fmt1 << 1) | mat[tlRows[k]][8];
+    for (let k = 0; k < 7; k++) fmt2 = (fmt2 << 1) | mat[size - 1 - k][8];
+    for (let k = 0; k < 8; k++) fmt2 = (fmt2 << 1) | mat[8][size - 8 + k];
+    assert.equal(fmt1, 0x77c4, 'Format info cópia 1 inválida');
+    assert.equal(fmt2, 0x77c4, 'Format info cópia 2 inválida');
+    assert.equal(mat[size - 8][8], 1, 'Dark module ausente');
+
+    // Marca módulos funcionais para extrair o fluxo zigzag
+    const isF = Array.from({ length: size }, () => new Uint8Array(size));
+    const mark = (r, c) => { if (r >= 0 && r < size && c >= 0 && c < size) isF[r][c] = 1; };
+    for (const [cr, cc] of [[0,0],[0,size-7],[size-7,0]]) {
+      for (let dy = -1; dy <= 7; dy++) for (let dx = -1; dx <= 7; dx++) mark(cr + dy, cc + dx);
+    }
+    for (let i = 8; i < size - 8; i++) { mark(6, i); mark(i, 6); }
+    for (const ar of ALIGN[ver]) for (const ac of ALIGN[ver]) {
+      if ((ar === 6 && ac === 6) || (ar === 6 && ac === size - 7) || (ar === size - 7 && ac === 6)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) mark(ar + dy, ac + dx);
+    }
+    mark(size - 8, 8);
+    for (let i = 0; i <= 8; i++) { mark(8, i); mark(i, 8); }
+    for (let i = 0; i < 8; i++) { mark(8, size - 1 - i); if (i < 7) mark(size - 1 - i, 8); }
+    if (ver >= 7) {
+      for (let i = 0; i < 18; i++) { const a = Math.floor(i / 3), b = (i % 3) + size - 11; mark(a, b); mark(b, a); }
+    }
+
+    const rawBits = [];
+    let up = true;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let s = 0; s < size; s++) {
+        const r = up ? (size - 1 - s) : s;
+        for (let dc = 0; dc < 2; dc++) {
+          const c = right - dc;
+          if (!isF[r][c]) rawBits.push(mat[r][c] ^ (((r + c) & 1) === 0 ? 1 : 0));
+        }
+      }
+      up = !up;
+    }
+    const [ecLen, blocks] = SPECS[ver];
+    const totalCw = blocks.reduce((a, b) => a + b, 0) + ecLen * blocks.length;
+    const cws = [];
+    for (let i = 0; i < totalCw; i++) {
+      let b = 0;
+      for (let j = 0; j < 8; j++) b = (b << 1) | rawBits[i * 8 + j];
+      cws.push(b);
+    }
+    // Desintercala blocos e valida síndromes Reed-Solomon == 0 em todos os pontos alpha^0..alpha^(ecLen-1)
+    const dBlocks = blocks.map(() => []), eBlocks = blocks.map(() => []);
+    let ptr = 0;
+    const maxD = Math.max(...blocks);
+    for (let c = 0; c < maxD; c++) for (let b = 0; b < blocks.length; b++) if (c < blocks[b]) dBlocks[b].push(cws[ptr++]);
+    for (let c = 0; c < ecLen; c++) for (let b = 0; b < blocks.length; b++) eBlocks[b].push(cws[ptr++]);
+    for (let b = 0; b < blocks.length; b++) {
+      const poly = [...dBlocks[b], ...eBlocks[b]];
+      for (let r = 0; r < ecLen; r++) {
+        let syn = 0;
+        for (const coeff of poly) syn = mul(syn, exp[r]) ^ coeff;
+        assert.equal(syn, 0, `Síndrome RS não-zero no bloco ${b}, raiz ${r} (v${ver})`);
+      }
+    }
+    const dataStream = dBlocks.flat();
+    const dBits = [];
+    for (const byte of dataStream) for (let j = 7; j >= 0; j--) dBits.push((byte >> j) & 1);
+    const readBits = (off, n) => { let v = 0; for (let i = 0; i < n; i++) v = (v << 1) | dBits[off + i]; return v; };
+    assert.equal(readBits(0, 4), 0b0100, 'Modo Byte (0100) esperado');
+    const len = readBits(4, 8);
+    const out = new Uint8Array(len);
+    for (let i = 0; i < len; i++) out[i] = readBits(12 + i * 8, 8);
+    return new TextDecoder().decode(out);
+  }
+
+  for (const sample of [
+    'LUMO',
+    'https://vitorsilva010.github.io/Lumo/app/?pair=LUMO-ABCDEF1234',
+    'Texto com acentuação UTF-8: Olá Vitor & Rafael! Cápsula âmbar #f6b974 — 100% local e privado (v6 multi-block)!',
+    'https://vitorsilva010.github.io/Lumo/?payload=' + 'Q'.repeat(102)
+  ]) {
+    assert.equal(decodeQrSvg(ctx.qr(sample)), sample);
+  }
+});
+
+// 10. GameGuard resiliente a localStorage corrompido e sem falsos positivos em Explorer/Spotify/VS Code
+test('game-guard.js ignora títulos de jogos em Explorer/Spotify/Code e detecta jogos reais/cloud', () => {
+  const ggCode = fs.readFileSync(path.join(ROOT, 'src/game-guard.js'), 'utf8');
+  const store = { lumo_custom_games: '{}', lumo_ignored_games: '"invalido"' };
+  const sandbox = {
+    window: {},
+    localStorage: {
+      getItem: (k) => store[k] ?? null,
+      setItem: (k, v) => { store[k] = v; }
+    },
+    document: { getElementById: () => null },
+    gameTipsDB: [{ name: 'Valorant', keys: ['valorant'], tips: ['Dica'] }]
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(ggCode, sandbox);
+  assert.equal(sandbox.evaluateUniversalGame({ active_exe: 'explorer.exe', active_window: 'Valorant Clips', is_game: false }).detected, false);
+  assert.equal(sandbox.evaluateUniversalGame({ active_exe: 'spotify.exe', active_window: 'Valorant Official Soundtrack', is_game: false }).detected, false);
+  assert.equal(sandbox.evaluateUniversalGame({ active_exe: 'code.exe', active_window: 'valorant.rs', is_game: false }).detected, false);
+  assert.equal(sandbox.evaluateUniversalGame({ active_exe: 'explorer.exe', active_window: 'GeForce NOW Prints', is_game: false }).detected, false);
+  assert.equal(sandbox.evaluateUniversalGame({ active_exe: 'valorant-win64-shipping.exe', active_window: 'VALORANT', is_game: true, game_name: 'Valorant' }).detected, true);
+  assert.equal(sandbox.evaluateUniversalGame({ active_exe: 'chrome.exe', active_window: 'Cyberpunk 2077 - GeForce NOW', is_game: false }).detected, true);
+});
+
+// 11. Invariantes visuais (zero salto de 6px no cinema, grade 3x2 de olhos, sem content-visibility em .card, mobile sem duplo padding)
+test('Invariantes visuais de CSS desktop e mobile verificados estaticamente', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/lumo.css'), 'utf8');
+  assert.ok(/#drop-capsule\s*\{[^}]*top:\s*22px;/.test(css), '#drop-capsule deve alinhar em top: 22px com #app padding-top: 22px');
+  assert.ok(/\.cs-grid\.eyes-grid\s*\{\s*grid-template-columns:\s*repeat\(3,\s*1fr\)/.test(css), '.eyes-grid deve usar 3 colunas equilibradas para os 6 estilos');
+  assert.equal(/\.card\s*\{\s*content-visibility:\s*auto/.test(css), false, '.card não deve ter content-visibility: auto que recorta popovers');
+  assert.ok(css.includes('mask-image: url("data:image/svg+xml'), 'Onda musical da cápsula deve usar mask-image acoplado a var(--accent)');
+  assert.ok(css.includes('#view-resumo .card { border-radius: var(--card-radius, 18px); }'), '#view-resumo .card deve respeitar --card-radius');
+
+  const mobCss = fs.readFileSync(path.join(ROOT, 'docs/app/mobile-v42.css'), 'utf8');
+  assert.ok(/main\s*\{[^}]*padding:\s*0\s*!important/.test(mobCss), 'main do PWA mobile não deve duplicar padding de .tab');
+  assert.ok(mobCss.includes('.btn-primary'), '.btn-primary deve ter estilo consistente no PWA mobile');
+  assert.ok(mobCss.includes('body.surface-light #lumo-speech'), 'Modo Claro do balão mobile deve existir');
+});
+
+// 12. Hardening Rust, CSP pdf.js exato, Conta Lumo sem getToken global e links delegados no Ping
+test('Hardening de segurança Rust (sysinfo nativo, Known Folders, symlinks) e frontend', () => {
+  const conf = JSON.parse(fs.readFileSync(path.join(ROOT, 'src-tauri/tauri.conf.json'), 'utf8'));
+  const csp = conf.app.security.csp;
+  assert.ok(csp.includes('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'), 'pdf.min.js exato deve constar na CSP');
+  assert.equal(/script-src[^;]*https:\/\/cdnjs\.cloudflare\.com(?:\s|;)/.test(csp), false, 'Domínio cdnjs inteiro não deve ser aberto em script-src');
+
+  const rs = fs.readFileSync(path.join(ROOT, 'src-tauri/src/lib.rs'), 'utf8');
+  assert.equal(rs.includes('Get-CimInstance'), false, 'system_stats não deve invocar PowerShell Get-CimInstance');
+  assert.ok(rs.includes('sysinfo::Disks::new_with_refreshed_list'), 'system_stats deve usar sysinfo::Disks nativo');
+  assert.ok(rs.includes('.desktop_dir()') && rs.includes('.download_dir()'), 'Comandos de arquivos devem resolver Known Folders via PathResolver');
+  assert.ok(rs.includes('entry.symlink_metadata()'), 'Organizador de Downloads deve ignorar symlinks via symlink_metadata');
+
+  const acc = fs.readFileSync(path.join(ROOT, 'src/lumo-account.js'), 'utf8');
+  assert.equal(/getToken\s*:/.test(acc), false, 'window.LumoAccount não deve expor getToken bruto');
+  const pf = fs.readFileSync(path.join(ROOT, 'src/ping-friends.js'), 'utf8');
+  assert.equal(/pf-msg-link[^>]*onclick=/.test(pf), false, 'Links do chat Ping devem usar delegação sem onclick inline');
+});
+
+// 13. Deduplicação de loops em segundo plano e sincronismo da grade de 8 tiles
+test('Loops duplicados de clipboard/soneca removidos e grade Resumo 8-tiles unificada', () => {
+  const alivePro = fs.readFileSync(path.join(ROOT, 'src/lumo-alive-pro.js'), 'utf8');
+  assert.equal(alivePro.includes('setInterval(pollClipboardOnce'), false, 'Polling duplicado de clipboard deve ser removido de lumo-alive-pro.js');
+  assert.ok(alivePro.includes('lumo-clipboard-seen'), 'lumo-alive-pro.js deve escutar lumo-clipboard-seen');
+  const streamJs = fs.readFileSync(path.join(ROOT, 'src/lumo-stream.js'), 'utf8');
+  assert.ok(streamJs.includes("byId('tile-video')"), 'ensureStreamTile deve preservar posição de tile-video');
+});
+
 console.log(`\nResultado: ${passed} passou(aram), ${failed} falhou(aram).`);
 if (failed > 0) process.exit(1);
