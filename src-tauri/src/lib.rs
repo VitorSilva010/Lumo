@@ -1347,7 +1347,7 @@ fn agent_organize_downloads(window: tauri::WebviewWindow, preview: bool) -> Resu
     let entries = std::fs::read_dir(&dir).map_err(|e| format!("Não consegui ler Downloads: {}", e))?;
     let mut plan: Vec<(std::path::PathBuf, &'static str)> = Vec::new();
     for entry in entries.flatten() {
-        let meta = match entry.symlink_metadata() {
+        let meta = match std::fs::symlink_metadata(entry.path()) {
             Ok(m) if m.is_file() => m,
             _ => continue,
         };

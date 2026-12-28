@@ -334,7 +334,7 @@ test('Hardening de segurança Rust (sysinfo nativo, Known Folders, symlinks) e f
   assert.equal(rs.includes('Get-CimInstance'), false, 'system_stats não deve invocar PowerShell Get-CimInstance');
   assert.ok(rs.includes('sysinfo::Disks::new_with_refreshed_list'), 'system_stats deve usar sysinfo::Disks nativo');
   assert.ok(rs.includes('.desktop_dir()') && rs.includes('.download_dir()'), 'Comandos de arquivos devem resolver Known Folders via PathResolver');
-  assert.ok(rs.includes('entry.symlink_metadata()'), 'Organizador de Downloads deve ignorar symlinks via symlink_metadata');
+  assert.ok(rs.includes('std::fs::symlink_metadata(entry.path())'), 'Organizador de Downloads deve ignorar symlinks via symlink_metadata');
 
   const acc = fs.readFileSync(path.join(ROOT, 'src/lumo-account.js'), 'utf8');
   assert.equal(/getToken\s*:/.test(acc), false, 'window.LumoAccount não deve expor getToken bruto');
